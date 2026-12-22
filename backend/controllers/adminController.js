@@ -175,17 +175,18 @@ const appointmentCancel = async (req, res) => {
 
  const adminDashboard = async (req, res) => {
     try {
-        //getting the total no of users and appointments and fetching 5 appointments
-
-        const doctors = await doctorModel.find({})
-        const users = await userModel.find({})
-        const appointments = await appointmentModel.find({})
+        const [doctors, patients, appointments, latestAppointments] = await Promise.all([
+            doctorModel.countDocuments({}).hint({ _id: 1 }),
+            userModel.countDocuments({}).hint({ _id: 1 }),
+            appointmentModel.countDocuments({}).hint({ _id: 1 }),
+            appointmentModel.find({}).sort({ date: -1, _id: -1 }).limit(5).lean()
+        ])
 
         const dashData = {
-            doctors: doctors.length,
-            appointments: appointments.length,
-            patients: users.length,
-            latestAppointments: appointments.reverse().slice(0,5) //to get the altest appointment first
+            doctors,
+            appointments,
+            patients,
+            latestAppointments
         }
 
         res.json({
@@ -195,7 +196,7 @@ const appointmentCancel = async (req, res) => {
 
 
     } catch (error) {
-        
+        res.json({ success: false, message: error.message })
     }
  }
 

@@ -11,9 +11,7 @@ import userRouter from './routes/userRoute.js'
 
 const app = express()
 const port = process.env.PORT || 4000;
-app.listen(port, () => console.log(`Server started on port ${port}`));
 
-connectDB()
 connectCloudinary()
 
 //middlewares
@@ -39,7 +37,7 @@ app.get('/', (req, res)=>{
     res.send('API WORKING ')
 } )
 
-//start the express app
-app.listen(port, ()=> console.log("Server Started", port))
+await connectDB()
+app.listen(port, () => console.log("Server Started", port))
 
 

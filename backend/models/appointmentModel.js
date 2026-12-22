@@ -14,7 +14,10 @@ const appointmentSchema = new mongoose.Schema({
     isCompleted:{type: Boolean, default:false}
 })
 
-const appointmentModel = mongoose.model.appointment || mongoose.model('appointment', appointmentSchema)
+appointmentSchema.index({ date: -1, _id: -1 })
+appointmentSchema.index({ docId: 1, date: -1, _id: -1 })
+
+const appointmentModel = mongoose.models.appointment || mongoose.model('appointment', appointmentSchema)
 
 export default appointmentModel
 

@@ -176,31 +176,23 @@ const doctorDashboard = async (req, res) => {
     try {
 
         const {docId} = req.body
-        const appointments = await appointmentModel.find({docId})
-
-        let earnings = 0
-
-        appointments.map((item)=>{
-            if(item.isCompleted || item.payment){
-                earnings += item.amount
-
-            }
-        })
-
-        let patients = []
-
-        appointments.map((item) => {
-            if(!patients.includes(item.userId)){
-                patients.push(item.userId)
-            }
-        })
+        const [[summary], latestAppointments] = await Promise.all([
+            appointmentModel.aggregate([
+                { $match: { docId } },
+                { $group: {
+                    _id: null,
+                    earnings: { $sum: { $cond: [{ $or: ['$isCompleted', '$payment'] }, '$amount', 0] } },
+                    appointments: { $sum: 1 },
+                    patientIds: { $addToSet: '$userId' }
+                } },
+                { $project: { _id: 0, earnings: 1, appointments: 1, patients: { $size: '$patientIds' } } }
+            ]),
+            appointmentModel.find({ docId }).sort({ date: -1, _id: -1 }).limit(5).lean()
+        ])
 
         const dashData = {
-            earnings,
-            appointments: appointments.length,
-            patients: patients.length,
-            latestAppointments: appointments.reverse().slice(0, 5)
-        
+            ...(summary ?? { earnings: 0, appointments: 0, patients: 0 }),
+            latestAppointments
         }
 
         res.json({
