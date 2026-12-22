@@ -7,6 +7,8 @@ import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
 import appointmentModel from "../models/appointmentModel.js";
 import razorpay from "razorpay";
+import { cancelActiveAppointment, normalizeSlot } from '../services/appointments.js'
+import { invalidateDoctorDirectory } from '../services/doctorDirectory.js'
 
 //API to register user
 
@@ -126,71 +128,34 @@ const updateProfile = async (req, res) => {
 ///api to book the apppointment
 
 const bookAppointment = async (req, res) => {
-  try {
-    const { userId, docId, slotDate, slotTime } = req.body;
-    //to get the doc id
+    try {
+        const { userId, docId, slotDate, slotTime } = req.body
+        const slot = normalizeSlot(slotDate, slotTime)
+        if (!slot || !/:(00|30)$/.test(slot.time)) {
+            return res.status(400).json({ success: false, message: 'Choose a valid half-hour appointment slot' })
+        }
 
-    const docData = await doctorModel.findById(docId).select("-password");
+        const [docData, userData] = await Promise.all([
+            doctorModel.findById(docId).select('-password -slots_booked').lean(),
+            userModel.findById(userId).select('-password').lean()
+        ])
+        if (!docData?.available) return res.status(409).json({ success: false, message: 'Doctor not available' })
+        if (!userData) return res.status(404).json({ success: false, message: 'Patient not found' })
 
-    //if the doc is available or not for doc booking
-    if (!docData.available) {
-      return res.json({
-        success: false,
-        message: "Doctor not available",
-      });
+        await appointmentModel.create({
+            userId, docId: String(docData._id), userData, docData,
+            amount: docData.fee, slotTime, slotDate: slot.date, slotKey: slot.key, date: Date.now()
+        })
+        await invalidateDoctorDirectory()
+        res.json({ success: true, message: 'Appointment booked' })
+    } catch (error) {
+        if (error.code === 11000 && error.keyPattern?.slotKey) {
+            return res.status(409).json({ success: false, message: 'Slot is already booked' })
+        }
+        console.log(error)
+        res.json({ success: false, message: error.message })
     }
-
-    //getting the slot booking data
-
-    let slots_booked = docData.slots_booked;
-
-    // checking for slots availability
-
-    if (slots_booked[slotDate]) {
-      if (slots_booked[slotDate].includes(slotTime)) {
-        return res.json({
-          success: false,
-          message: "slot not available",
-        });
-      } else {
-        slots_booked[slotDate].push(slotTime);
-      }
-    } else {
-      slots_booked[slotDate] = [];
-      slots_booked[slotDate].push(slotTime);
-    }
-
-    const userData = await userModel.findById(userId).select("-password");
-
-    delete docData.slots_booked;
-
-    const appointmentData = {
-      userId,
-      docId,
-      userData,
-      docData,
-      amount: docData.fee,
-      slotTime,
-      slotDate,
-      date: Date.now(),
-    };
-
-    //saving the appointment data in the database
-
-    const newAppointment = new appointmentModel(appointmentData);
-
-    await newAppointment.save();
-
-    //save new slots data in doctors data
-
-    await doctorModel.findByIdAndUpdate(docId, { slots_booked });
-
-    res.json({ success: true, message: "Appointment booked" });
-  } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
-  }
-};
+}
 
 //API to get user appointments for frontend my-appoitnments page
 
@@ -211,50 +176,18 @@ const listAppointment = async (req, res) => {
 //API to cancel the appointment
 
 const cancelAppointment = async (req, res) => {
-  try {
-    const { userId, appointmentId } = req.body; //we will get the appointment from the users request body and we will provide the userID with authentication middleware
-
-    const appointmentData = await appointmentModel.findById(appointmentId);
-
-    // verify appointment user
-
-    if (appointmentData.userId !== userId) {
-      //we will get the userID from the middleware and verify it
-      return res.json({
-        success: false,
-        message: "Unauthorized action",
-      });
+    try {
+        const { userId, appointmentId } = req.body
+        if (!await cancelActiveAppointment(appointmentId, { userId })) {
+            return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
+        }
+        await invalidateDoctorDirectory()
+        res.json({ success: true, message: 'Appointment cancelled' })
+    } catch (error) {
+        console.log(error)
+        res.json({ success: false, message: error.message })
     }
-
-    await appointmentModel.findByIdAndUpdate(appointmentId, {
-      cancelled: true,
-    }); // making the appointment cancelled and then the slot time will be available then making the changes in doctors lot_booked object
-
-    //releasing the doctor slot
-
-    const { docId, slotDate, slotTime } = appointmentData;
-
-    const doctorData = await doctorModel.findById(docId);
-
-    //extracting the slots_booked from this doctorData
-
-    let slots_booked = doctorData.slots_booked;
-
-    slots_booked[slotDate] = slots_booked[slotDate].filter(
-      (e) => e !== slotTime
-    );
-
-    await doctorModel.findByIdAndUpdate(docId, { slots_booked });
-
-    res.json({
-      success: true,
-      message: "Appointment cancelled",
-    });
-  } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
-  }
-};
+}
 
 const razorpayInstance = new razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,

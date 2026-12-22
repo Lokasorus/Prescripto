@@ -76,9 +76,11 @@ const Appointment = () => {
         let year = currentDate.getFullYear()
 
         const slotDate = day + "_" + month + "_" + year 
-        const slotTime = formattedTime
+        const slotTime = [currentDate.getHours(), currentDate.getMinutes()]
+          .map(value => String(value).padStart(2, '0')).join(':')
 
-        const isSlotAvailable = docInfo.slots_booked[slotDate] && docInfo.slots_booked[slotDate].includes(slotTime) ? false: true;
+        const bookedTimes = docInfo.slots_booked?.[slotDate] ?? []
+        const isSlotAvailable = !bookedTimes.includes(slotTime) && !bookedTimes.includes(formattedTime)
         
         if(isSlotAvailable){
 
@@ -86,7 +88,8 @@ const Appointment = () => {
            //add slot to array
            timeSlots.push({
              dateTime: new Date(currentDate),
-            time: formattedTime
+            time: formattedTime,
+            slotTime
            })
         }
 
@@ -114,7 +117,9 @@ const Appointment = () => {
     }
     try {
 
-      const date = docSlots[slotIndex][0].dateTime //getting the date from the selected slot index
+      const selected = docSlots[slotIndex]?.find(slot => slot.slotTime === slotTime)
+      if (!selected) return toast.warn('Choose an available time')
+      const date = selected.dateTime
 
       let day = date.getDate()
       let month = date.getMonth()+1 //month is zero based index
@@ -143,7 +148,11 @@ const Appointment = () => {
     } catch (error) {
 
       console.log(error)
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
+      if (error.response?.status === 409) {
+        setSlotTime('')
+        getDoctorsData()
+      }
       
     }
 
@@ -218,7 +227,7 @@ const Appointment = () => {
           { 
             docSlots.length && docSlots.map((item, index)=>(
 
-              <div onClick = {()=> setSlotIndex(index)} className ={`text-center py-6 min-w-16 rounded-full cursor-pointer ${slotIndex === index? 'bg-primary text-white' : 'border border-gray-200'}`} key={index}>
+              <div onClick = {()=> { setSlotIndex(index); setSlotTime('') }} className ={`text-center py-6 min-w-16 rounded-full cursor-pointer ${slotIndex === index? 'bg-primary text-white' : 'border border-gray-200'}`} key={index}>
 
                 
                 <p>{item[0] && daysOfWeek[item[0].dateTime.getDay()]}</p> {/*checking if item[0] exists then only get the day from it*/}
@@ -234,7 +243,7 @@ const Appointment = () => {
           { 
             docSlots.length && docSlots[slotIndex].map((item, index) => (
 
-              <p onClick = {()=> setSlotTime(item.time)} className ={`text-sm font-light flex-shrink-0 px-5 py-2 rounded-full cursor-pointer ${item.time === slotTime ?'bg-primary text-white' : 'text-gray-400 border border-gray-300'}`} key ={index}>{item.time.toLowerCase()}</p>
+              <p onClick = {()=> setSlotTime(item.slotTime)} className ={`text-sm font-light flex-shrink-0 px-5 py-2 rounded-full cursor-pointer ${item.slotTime === slotTime ?'bg-primary text-white' : 'text-gray-400 border border-gray-300'}`} key ={index}>{item.time.toLowerCase()}</p>
 
 
             ))

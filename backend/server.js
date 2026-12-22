@@ -6,11 +6,16 @@ import connectCloudinary from './config/cloudinary.js'
 import adminRouter from './routes/adminRoute.js'
 import doctorRouter from './routes/doctorRoute.js'
 import userRouter from './routes/userRoute.js'
+import { connectRedis } from './config/redis.js'
+import { prepareAppointmentStorage } from './services/appointments.js'
 
 //app config
 
 const app = express()
 const port = process.env.PORT || 4000;
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0)
+if (!Number.isSafeInteger(proxyHops) || proxyHops < 0) throw new Error('Invalid TRUST_PROXY_HOPS')
+if (proxyHops) app.set('trust proxy', proxyHops)
 
 connectCloudinary()
 
@@ -38,6 +43,8 @@ app.get('/', (req, res)=>{
 } )
 
 await connectDB()
+await prepareAppointmentStorage()
+void connectRedis().catch(() => console.error('Prescripto could not initialize Redis'))
 app.listen(port, () => console.log("Server Started", port))
 
 

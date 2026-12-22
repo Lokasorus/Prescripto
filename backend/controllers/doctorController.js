@@ -2,6 +2,8 @@ import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import appointmentModel from '../models/appointmentModel.js'
+import { cancelActiveAppointment } from '../services/appointments.js'
+import { invalidateDoctorDirectory, listPublicDoctors } from '../services/doctorDirectory.js'
 
 const changeAvailability = async (req, res) => {
     try {
@@ -10,6 +12,7 @@ const changeAvailability = async (req, res) => {
 
         const docData = await doctorModel.findById(docId)
         await doctorModel.findByIdAndUpdate(docId, {available: !docData.available})
+        await invalidateDoctorDirectory()
         res.json({
             success:true, message: 'Availability changed'
         })
@@ -22,12 +25,12 @@ const changeAvailability = async (req, res) => {
 
 const doctorList = async (req, res) => {
     try {
-        const doctors = await doctorModel.find({}).select(['-password', '-email'])
-        res.json({success:true, doctors})
+        const { doctors, cache } = await listPublicDoctors()
+        res.set('X-Directory-Cache', cache)
+        res.json({ success: true, doctors })
     } catch (error) {
-
         console.log(error)
-        res.json({success:false, message:error.message})
+        res.json({ success: false, message: error.message })
     }
 }
 
@@ -98,75 +101,30 @@ const appointmentsDoctor = async (req, res) => {
 ///API to mark the appointment completed for doctor panel
 const appointmentComplete = async (req, res) => {
     try {
-
-        const {docId, appointmentId} = req.body //we will get the docId from the authDoctor middleware and we will pass the appointment id during the request
-
-        const appointmentData = await appointmentModel.findById(appointmentId)
-
-        if(appointmentData && appointmentData.docId === docId){
-
-            //updating appointment to completed
-            await appointmentModel.findByIdAndUpdate(appointmentId, {isCompleted: true})
-
-            return res.json({
-                success:true,
-                message:"appointment completed"
-            })
-
-        }else {
-
-            return res.json({
-                success:false,
-                message:"Mark failed"
-            })
-        }
-
-
-
-        
+        const { docId, appointmentId } = req.body
+        const updated = await appointmentModel.findOneAndUpdate(
+            { _id: appointmentId, docId, cancelled: false },
+            { $set: { isCompleted: true } }
+        )
+        if (!updated) return res.status(409).json({ success: false, message: 'Appointment cannot be completed' })
+        res.json({ success: true, message: 'Appointment completed' })
     } catch (error) {
-
         console.log(error)
-        res.json({success:false, message:error.message})
-        
+        res.json({ success: false, message: error.message })
     }
 }
 
-//Api to cancel appointment for doctor panel
-
 const appointmentCancel = async (req, res) => {
     try {
-
-        const {docId, appointmentId} = req.body //we will get the docId from the authDoctor middleware and we will pass the appointment id during the request
-
-        const appointmentData = await appointmentModel.findById(appointmentId)
-
-        if(appointmentData && appointmentData.docId === docId){
-
-            //making 
-            await appointmentModel.findByIdAndUpdate(appointmentId, {Cancelled: true})
-
-            return res.json({
-                success:true,
-                message:"appointment cancelled"
-            })
-
-        }else {
-
-            return res.json({
-                success:false,
-                message: "Cancellation failed"
-            })
+        const { docId, appointmentId } = req.body
+        if (!await cancelActiveAppointment(appointmentId, { docId })) {
+            return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
-
-
-
-        
+        await invalidateDoctorDirectory()
+        res.json({ success: true, message: 'Appointment cancelled' })
     } catch (error) {
-
         console.log(error)
-        res.json({success:false, message:error.message})
-        
+        res.json({ success: false, message: error.message })
     }
 }
 
@@ -238,6 +196,7 @@ const updateDoctorProfile = async (req,res) =>{
         const {docId, fee, address, available} = req.body
 
         await doctorModel.findByIdAndUpdate(docId, {fee, address, available})
+        await invalidateDoctorDirectory()
 
         res.json({
             success:true,
