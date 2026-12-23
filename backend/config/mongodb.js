@@ -1,11 +1,17 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose'
 
 const connectDB = async () => {
-    mongoose.connection.on('connected', () => console.log("Database Connected"))
-    //we will get to know when our mongodb gets connected
-    await mongoose.connect(`${process.env.MONGODB_URI}/prescripto`) // /prescripto creates a database in mongodb atlas whenever our connection establishes
-    
+    if (!process.env.MONGODB_URI) {
+        throw new Error('MONGODB_URI is missing')
+    }
 
+    mongoose.connection.on('connected', () => {
+        console.log('Database Connected')
+    })
+
+    await mongoose.connect(process.env.MONGODB_URI, {
+        dbName: 'prescripto'
+    })
 }
 
 export default connectDB
