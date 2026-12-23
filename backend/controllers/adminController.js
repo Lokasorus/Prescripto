@@ -1,5 +1,6 @@
 // api for adding doctors
 import {v2 as cloudinary} from 'cloudinary'
+import { isCloudinaryConfigured } from '../config/cloudinary.js'
 import doctorModel from '../models/doctorModel.js'
 import validator from "validator"
 import bcrypt from 'bcrypt'
@@ -38,7 +39,21 @@ const addDoctor = async (req, res) => {
             success:false,
             message: "Please Enter a strong password"
         })
-     }
+    }
+
+        if (!imageFile) {
+            return res.status(400).json({
+            success: false,
+            message: "Doctor image is required"
+        })
+    }
+
+        if (!isCloudinaryConfigured()) {
+            return res.status(503).json({
+            success: false,
+            message: "Image uploads are not configured on this server"
+        })
+    }
 
      ////encryptin password
      const salt = await bcrypt.genSalt(10)

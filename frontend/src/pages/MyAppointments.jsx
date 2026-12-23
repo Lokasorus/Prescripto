@@ -114,18 +114,28 @@ const MyAppointments = () => {
 
   const appointmentRazorpay = async (appointmentId) => {
     try {
+        const { data } = await axios.post(
+            backendUrl + '/api/user/payment-razorpay',
+            { appointmentId },
+            { headers: { token } }
+        )
 
-      const {data} = await axios.post(backendUrl + '/api/user/payment-razorpay', {appointmentId}, {headers: {token}})
+        if (data.success) {
+            initPay(data.order)
+        } else {
+            toast.error(data.message || 'Unable to initiate payment')
+        }
 
-      if(data.success){
-       initPay(data.order)
-      }
-      
     } catch (error) {
-      
-    }
+        console.error(error)
 
-  }
+        toast.error(
+            error.response?.data?.message ||
+            error.message ||
+            'Unable to initiate payment'
+        )
+    }
+}
 
   useEffect(() => {
     if(token){
