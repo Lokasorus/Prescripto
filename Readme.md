@@ -1,178 +1,213 @@
-Here is a thorough documentation draft for your GitHub README, based on the setup procedure and notes you provided.
+# Prescripto — Doctor Appointment Booking System
 
------
+Prescripto is a MERN-stack doctor appointment booking application with three independently runnable applications:
 
-# Prescripto - Doctor Appointment Booking System
+- **Patient portal** (`frontend/`) — patients can register, log in, discover doctors, book appointments, manage their profiles and view appointments.
+- **Admin and doctor portal** (`admin/`) — administrators manage doctors and appointments; doctors manage their appointments, availability and profiles.
+- **Backend API** (`backend/`) — an Express API that handles authentication, application logic, MongoDB access, image uploads and payments.
 
-Prescripto is a full-stack web application designed to streamline the process of booking and managing doctor appointments. It provides a complete ecosystem with three distinct portals: one for patients (clients), one for doctors, and a comprehensive admin panel for site management.
+## Technology stack
 
-The application handles everything from user registration, doctor discovery, and slot booking to online payments and profile management.
+- **Frontend:** React, Vite, React Router, Axios and Tailwind CSS
+- **Backend:** Node.js, Express and Mongoose
+- **Database:** MongoDB
+- **Authentication:** JSON Web Tokens (JWT) and bcrypt
+- **Image storage:** Cloudinary
+- **Payments:** Razorpay
 
-## 🔴 Live Demo
-
-  * **Client Application:** [https://prescripto-x9ec.onrender.com](https://prescripto-x9ec.onrender.com)
-  * **Backend API:** [https://prescripto-backend2-5u2g.onrender.com](https://prescripto-backend2-5u2g.onrender.com)
-
-*(Note: The Admin and Doctor portals are separate applications, but login can be accessed through the main system's logic.)*
-
------
-
-## ✨ Features
-
-The application is divided into three main roles:
-
-### 👨‍⚕️ Patient (Client) Portal
-
-  * **Authentication:** Secure user registration and login with JWT.
-  * **Doctor Discovery:** Browse all doctors, filter by specialty, and view top-rated doctors.
-  * **Appointment Booking:** Select a doctor, view their 7-day available slots, and book an appointment.
-  * **Payment:** Integrated [Razorpay](https://razorpay.com/) gateway to pay for appointments online.
-  * **Profile Management:** Users can view and update their profile information, including name, address, and profile picture.
-  * **My Appointments:** A dedicated page to view all upcoming and past appointments, with the ability to **cancel** upcoming ones.
-
-### 🩺 Doctor Portal
-
-  * **Doctor Authentication:** Secure login for registered doctors.
-  * **Dashboard:** A quick overview of statistics relevant to the doctor.
-  * **Appointment Management:** View all appointments assigned to the doctor.
-  * **Status Updates:** Mark appointments as "Completed" or "Cancel" them.
-  * **Profile Management:** Doctors can edit their personal details, availability, and appointment fees.
-
-### 🖥️ Admin Panel
-
-  * **Admin Authentication:** Secure login for the site administrator.
-  * **Central Dashboard:** View high-level statistics, including total doctors, total appointments, and recent bookings.
-  * **Doctor Management:**
-      * Add new doctors to the platform with all their details (specialty, image, etc.).
-      * View a list of all doctors.
-      * Toggle a doctor's booking availability (Available/Unavailable).
-  * **Appointment Management:** View all appointments across the entire platform and cancel them if necessary.
-
------
-
-## 🛠️ Tech Stack
-
-This project is a full-stack MERN application built with modern technologies.
-
-  * **Backend:**
-      * [Node.js](https://nodejs.org/)
-      * [Express](https://expressjs.com/)
-      * [MongoDB](https://www.mongodb.com/) (with [Mongoose](https://mongoosejs.com/))
-      * [JSON Web Tokens (JWT)](https://jwt.io/) for authentication
-      * [Bcrypt](https://www.npmjs.com/package/bcrypt) for password hashing
-      * [Cloudinary](https://cloudinary.com/) for image storage
-      * [Multer](https://www.npmjs.com/package/multer) for file-upload handling
-      * [Razorpay](https://razorpay.com/) for payment integration
-  * **Frontend (Client, Admin, & Doctor):**
-      * [React](https://reactjs.org/) (built with [Vite](https://vitejs.dev/))
-      * [React Router DOM](https://reactrouter.com/) for routing
-      * [Tailwind CSS](https://tailwindcss.com/) for styling
-      * [Axios](https://axios-http.com/) for API requests
-      * [React Toastify](https://www.npmjs.com/package/react-toastify) for notifications
-      * React Context API for state management
-  * **Deployment:**
-      * [Render](https://render.com/) (for backend web service and frontend static sites)
-
------
-
-## 🚀 Getting Started
-
-To run this project locally, you'll need to set up the backend, the client, and the admin panel.
+## Local setup
 
 ### Prerequisites
 
-  * [Node.js](https://nodejs.org/en/download/) (v16 or later)
-  * [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) account (or a local MongoDB instance)
-  * [Cloudinary](https://cloudinary.com/) account for image storage
-  * [Razorpay](https://razorpay.com/) account for payment testing
+- Node.js **20.19+** or **22.12+**
+- npm
+- A MongoDB Atlas cluster or a locally running MongoDB instance
+- Cloudinary credentials only if you want to test image uploads
+- Razorpay **test-mode** credentials only if you want to test payments
 
-### 1\. Backend Setup
+There is no root-level `package.json`; install and run each application from its own directory. The repository also does not currently include a Dockerfile or Docker Compose configuration, so Docker is not required for this local setup.
 
-1.  Navigate to the `backend` directory:
+### 1. Get the repository and install dependencies
 
-    ```bash
-    cd backend
-    ```
+From the repository root, run each installation command:
 
-2.  Install the required dependencies:
+```bash
+cd backend
+npm ci
 
-    ```bash
-    npm install
-    ```
+cd ../frontend
+npm ci
 
-3.  Create a `.env` file in the `backend` directory and add the following variables. Replace the placeholders with your actual keys.
+cd ../admin
+npm ci
+```
 
-    ```env
-    # MongoDB
-    MONGODB_URI=your_mongodb_connection_string
+### 2. Configure environment variables
 
-    # Cloudinary
-    CLOUDINARY_NAME=your_cloudinary_cloud_name
-    CLOUDINARY_API_KEY=your_cloudinary_api_key
-    CLOUDINARY_SECRET_KEY=your_cloudinary_api_secret
+Create one `.env` file in each application directory, using the names and locations shown below. Do not commit these files or put backend secrets in either frontend application.
 
-    # JWT
-    JWT_SECRET=your_super_secret_jwt_key
+#### `backend/.env`
 
-    # Admin Credentials (for initial login)
-    ADMIN_EMAIL=admin@example.com
-    ADMIN_PASSWORD=your_secure_admin_password
+```env
+PORT=4000
 
-    # Razorpay
-    RAZORPAY_KEY_ID=your_razorpay_key_id
-    RAZORPAY_SECRET_KEY=your_razororpay_secret
-    ```
+# MongoDB connection string
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 
-4.  Start the backend server:
+# JWT signing secret
+JWT_SECRET=replace_with_a_long_random_secret
 
-    ```bash
-    npm start
-    ```
+# Admin login credentials
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=replace_with_a_local_admin_password
 
-    The server will be running on `http://localhost:4000` (or your configured port).
+# Needed only for image upload features
+CLOUDINARY_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_SECRET_KEY=
 
-### 2\. Frontend (Client) Setup
+# Needed only for payment features; use Razorpay test-mode credentials
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+CURRENCY=INR
 
-1.  In a new terminal, navigate to the `frontend` directory:
-    ```bash
-    cd frontend
-    ```
-2.  Install the required dependencies:
-    ```bash
-    npm install
-    ```
-3.  Create a `.env` file in the `frontend` directory:
-    ```env
-    VITE_BACKEND_URL=http://localhost:4000
-    ```
-4.  Start the frontend development server (usually on `port 5173`):
-    ```bash
-    npm run dev
-    ```
+# Optional: 0 for direct local access; configure to match the real trusted proxy topology when deployed
+TRUST_PROXY_HOPS=0
+```
 
-### 3\. Admin Panel Setup
+The MongoDB connection code should select the `prescripto` database separately (for example, with Mongoose's `dbName: 'prescripto'` option). Keep the connection string as supplied by Atlas; do not append `/prescripto` after its query parameters.
 
-1.  In another terminal, navigate to the `admin` directory:
-    ```bash
-    cd admin
-    ```
-2.  Install the required dependencies:
-    ```bash
-    npm install
-    ```
-3.  Create a `.env` file in the `admin` directory:
-    ```env
-    VITE_BACKEND_URL=http://localhost:4000
-    ```
-4.  Start the admin panel development server (usually on `port 5174`):
-    ```bash
-    npm run dev
-    ```
+For a local MongoDB server, the connection string can be:
 
-You should now have the entire application stack running locally\!
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017
+```
 
------
+Make sure your Atlas database user has the necessary permissions and that your current IP address is allowed under Atlas Network Access.
 
-## 📝 Author's Note
+Generate a strong JWT secret, for example:
 
-This project was a significant learning experience. A key takeaway during development was the importance of **consistent variable naming** between the frontend and backend. Mismatches in field names (e.g., `docInfo` vs. `doctorData`) caused several hard-to-debug issues. Maintaining a consistent data schema and naming convention is crucial for a smooth full-stack workflow.
+```bash
+openssl rand -base64 32
+```
+
+#### `frontend/.env`
+
+```env
+VITE_BACKEND_URL=http://localhost:4000
+
+# Needed only for the Razorpay Checkout flow in the patient portal
+VITE_RAZORPAY_KEY_ID=
+```
+
+#### `admin/.env`
+
+```env
+VITE_BACKEND_URL=http://localhost:4000
+```
+
+**Environment-variable security:** Backend variables such as `JWT_SECRET`, `CLOUDINARY_SECRET_KEY` and `RAZORPAY_KEY_SECRET` must remain in `backend/.env`. Vite variables prefixed with `VITE_` are included in client-side code and must be treated as public. The Razorpay Key ID is designed to be exposed to the browser; the Key Secret is not.
+
+### 3. Start the three applications
+
+Open three separate terminals from the repository root.
+
+**Terminal 1 — Backend API**
+
+```bash
+cd backend
+npm run server
+```
+
+The API listens on `http://localhost:4000` by default. The backend should connect to MongoDB before it starts accepting requests.
+
+**Terminal 2 — Patient portal**
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+**Terminal 3 — Admin and doctor portal**
+
+```bash
+cd admin
+npm run dev
+```
+
+Open `http://localhost:5174`.
+
+The patient portal and admin/doctor portal both send API requests to the backend URL configured by their respective `VITE_BACKEND_URL` values.
+
+### 4. Verify the backend
+
+Check the API health route:
+
+```bash
+curl http://localhost:4000/
+```
+
+Expected response:
+
+```text
+API WORKING
+```
+
+The repository also has an admin-router test endpoint:
+
+```bash
+curl http://localhost:4000/api/admin/test
+```
+
+Expected response:
+
+```json
+{"success":true,"message":"Admin router is working!"}
+```
+
+Then open both frontend URLs and check that they can reach the backend.
+
+## External integrations
+
+### MongoDB
+
+MongoDB is required for the application's core functionality, including user, doctor and appointment data. Atlas or a local MongoDB instance can be used.
+
+### Cloudinary
+
+Cloudinary is used for image storage. Leave its three environment variables empty if you only need to start the applications and explore flows that do not upload images. Image-upload operations will require valid Cloudinary credentials.
+
+### Razorpay
+
+The backend uses `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `CURRENCY`. The patient portal uses `VITE_RAZORPAY_KEY_ID` to initialize Razorpay Checkout. Use a matching Razorpay **test-mode** Key ID and Key Secret in local development. Payment flows will not work until these values are configured.
+
+## Useful development commands
+
+Run these from the corresponding application directory:
+
+| Application | Command | Purpose |
+|---|---|---|
+| Backend | `npm run server` | Start the API server |
+| Backend | `npm start` | Start the API server |
+| Frontend | `npm run dev` | Start the patient portal's Vite dev server |
+| Frontend | `npm run build` | Build the patient portal for production |
+| Frontend | `npm run lint` | Run ESLint |
+| Admin | `npm run dev` | Start the admin/doctor portal's Vite dev server |
+| Admin | `npm run build` | Build the admin/doctor portal for production |
+| Admin | `npm run lint` | Run ESLint |
+
+## Troubleshooting
+
+- **MongoDB connection fails:** Check `MONGODB_URI`, Atlas Network Access, database-user credentials and cluster availability.
+- **Frontend cannot reach the API:** Confirm the backend is running and that each frontend `.env` has `VITE_BACKEND_URL=http://localhost:4000`. Restart the relevant Vite dev server after changing an environment file.
+- **Port already in use:** Stop the process using the port or change the corresponding port configuration. The patient Vite server uses strict port 5173; the admin Vite server is configured for port 5174.
+- **Image upload fails:** Check the Cloudinary credentials in `backend/.env`.
+- **Payment fails:** Check that the backend Razorpay credentials and frontend Razorpay Key ID belong to the same test-mode account, and that `CURRENCY` is configured.
+
+## Notes for contributors
+
+- Keep secrets out of source control. Commit code changes and safe documentation, never populated `.env` files.
+- The backend, patient portal and admin/doctor portal are separate applications in one repository. Run and test each application that is affected by a change.
+- Before submitting a contribution, review the Git diff, run the relevant lint/build commands and document the tests performed.
