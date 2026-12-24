@@ -345,8 +345,7 @@ class AlertingService {
         await fetch('/api/notifications/email', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(emailData)
         });
@@ -364,8 +363,7 @@ class AlertingService {
         await fetch('/api/notifications/sms', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(smsData)
         });
@@ -423,8 +421,7 @@ class AlertingService {
         await fetch('/api/notifications/slack', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(slackData)
         });
@@ -484,8 +481,7 @@ class AlertingService {
         await fetch('/api/notifications/push', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(pushData)
         });
@@ -784,10 +780,6 @@ class AlertingService {
         };
         
         return channels[category] || '#alerts-general';
-    }
-
-    getAuthToken() {
-        return localStorage.getItem('token') || sessionStorage.getItem('token');
     }
 
     generateWebhookSignature(data) {

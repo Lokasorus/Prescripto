@@ -870,8 +870,7 @@ class PerformanceMonitoringService {
         const response = await fetch('/api/performance/metrics', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
                 metrics,
@@ -968,10 +967,6 @@ class PerformanceMonitoringService {
 
     generateMetricId() {
         return `metric_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    }
-
-    getAuthToken() {
-        return localStorage.getItem('token') || sessionStorage.getItem('token');
     }
 
     emitPerformanceEvent(eventName, data) {

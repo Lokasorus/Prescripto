@@ -634,8 +634,7 @@ class ErrorTrackingService {
             await fetch('/api/errors/alert', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.getAuthToken()}`
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
                     error: errorData,
@@ -692,8 +691,7 @@ class ErrorTrackingService {
         const response = await fetch('/api/errors', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
                 errors,
@@ -795,10 +793,6 @@ class ErrorTrackingService {
             hash = hash & hash; // Convert to 32-bit integer
         }
         return hash.toString(36);
-    }
-
-    getAuthToken() {
-        return localStorage.getItem('token') || sessionStorage.getItem('token');
     }
 
     emitErrorEvent(eventName, errorData) {

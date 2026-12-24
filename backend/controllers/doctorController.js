@@ -1,6 +1,7 @@
 import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
-import jwt from 'jsonwebtoken'
+import createToken from '../utils/createToken.js'
+import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js'
 import appointmentModel from '../models/appointmentModel.js'
 import { cancelActiveAppointment } from '../services/appointments.js'
 import { invalidateDoctorDirectory, listPublicDoctors } from '../services/doctorDirectory.js'
@@ -52,12 +53,11 @@ const loginDoctor = async (req, res) => {
         const isMatch = await bcrypt.compare(password, doctor.password)
 
         if(isMatch){
-            const token = jwt.sign({id: doctor._id}, process.env.JWT_SECRET)
+            const token = createToken({id: doctor._id})
 
-            res.json({
-                success:true,
-                token
-            })
+            setAuthCookie(res, 'doctor', token)
+            clearAuthCookie(res, 'admin')
+            res.json({ success: true })
         }else{
             return res.json({
                 success:false,
@@ -73,6 +73,11 @@ const loginDoctor = async (req, res) => {
 
         
     }
+}
+
+const logoutDoctor = (req, res) => {
+    clearAuthCookie(res, 'doctor')
+    res.json({ success: true })
 }
 
 // API to get the doctor appointments for doctor panel
@@ -207,4 +212,4 @@ const updateDoctorProfile = async (req,res) =>{
         res.json({success:false, message:error.message})
     }
 }
-export {changeAvailability, doctorList, loginDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile}
+export {changeAvailability, doctorList, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile}

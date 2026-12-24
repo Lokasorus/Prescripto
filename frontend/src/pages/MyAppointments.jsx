@@ -2,18 +2,16 @@ import React, { useContext } from 'react'
 import { AppContext } from '../context/AppContext'
 import { useState } from 'react'
 import { useEffect } from 'react'
-import axios from 'axios'
+import api from '../api/api.js'
 import { toast } from 'react-toastify'
-import { useNavigate } from 'react-router-dom'
 
 
 const MyAppointments = () => {
 
-  const {backendUrl, token, getDoctorsData} = useContext(AppContext)
+  const {token, getDoctorsData} = useContext(AppContext)
 
   const [appoitnments, setAppointments] = useState([])
 
-  const navigate = useNavigate();
 
   const months = [" ", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -27,7 +25,7 @@ const MyAppointments = () => {
   const getUserAppointments = async () => {
 
     try {
-      const {data} = await axios.get(backendUrl + '/api/user/appointments', {headers:{token}})
+      const {data} = await api.get('/api/user/appointments')
       if(data.success){
         //storing the appoiintment data
 
@@ -41,7 +39,7 @@ const MyAppointments = () => {
     } catch (error) {
 
       console.log(error)
-      toast.error(error.message)
+      if (!error.sessionExpired) toast.error(error.message)
 
     }
   }
@@ -49,7 +47,7 @@ const MyAppointments = () => {
   const cancelAppointment = async (appointmentId) => {
     try {
   //    console.log(appointmentId)  //getting the appointment id on clicking cancel button
-  const {data} = await axios.post(backendUrl + '/api/user/cancel-appointment', {appointmentId}, {headers: {token}})
+  const {data} = await api.post('/api/user/cancel-appointment', {appointmentId})
   
   if(data.success){
     toast.success(data.message)
@@ -64,7 +62,7 @@ const MyAppointments = () => {
     } catch (error) {
 
       console.log(error)
-      toast.error(error.message)
+      if (!error.sessionExpired) toast.error(error.message)
       
     }
   }
@@ -87,7 +85,7 @@ const MyAppointments = () => {
 
         try {
 
-          const {data} = await axios.post(backendUrl + '/api/user/verify-razorpay', response, {headers: {token}})
+          const {data} = await api.post('/api/user/verify-razorpay', response)
 
           if(data.success){
             toast.success("Payment Successful!")
@@ -98,7 +96,7 @@ const MyAppointments = () => {
           
         } catch (error) {
           console.log(error)
-          toast.error(error.message)
+          if (!error.sessionExpired) toast.error(error.message)
         }
 
 
@@ -114,11 +112,7 @@ const MyAppointments = () => {
 
   const appointmentRazorpay = async (appointmentId) => {
     try {
-        const { data } = await axios.post(
-            backendUrl + '/api/user/payment-razorpay',
-            { appointmentId },
-            { headers: { token } }
-        )
+        const {data} = await api.post('/api/user/payment-razorpay', { appointmentId })
 
         if (data.success) {
             initPay(data.order)
@@ -129,17 +123,21 @@ const MyAppointments = () => {
     } catch (error) {
         console.error(error)
 
-        toast.error(
-            error.response?.data?.message ||
-            error.message ||
-            'Unable to initiate payment'
-        )
+        if (!error.sessionExpired) {
+            toast.error(
+                error.response?.data?.message ||
+                error.message ||
+                'Unable to initiate payment'
+            )
+        }
     }
 }
 
   useEffect(() => {
     if(token){
       getUserAppointments()
+    }else{
+      setAppointments([])
     }
 
   }, [token])

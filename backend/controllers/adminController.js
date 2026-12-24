@@ -4,7 +4,8 @@ import { isCloudinaryConfigured } from '../config/cloudinary.js'
 import doctorModel from '../models/doctorModel.js'
 import validator from "validator"
 import bcrypt from 'bcrypt'
-import jwt from 'jsonwebtoken'
+import createToken from '../utils/createToken.js'
+import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js'
 import appointmentModel from '../models/appointmentModel.js'
 import userModel from '../models/userModel.js'
 import { cancelActiveAppointment } from '../services/appointments.js'
@@ -103,8 +104,10 @@ const loginAdmin = async (req,res) => {
         // console.log('Expected password:', process.env.ADMIN_PASSWORD)
         
         if(email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD){
-            const token = jwt.sign(email+password, process.env.JWT_SECRET )
-            res.json({success:true, token})
+            const token = createToken({ role: 'admin' })
+            setAuthCookie(res, 'admin', token)
+            clearAuthCookie(res, 'doctor')
+            res.json({success:true})
         }else{
             res.json({success: false, message:"Invalid Credentials"})
         }
@@ -113,6 +116,11 @@ const loginAdmin = async (req,res) => {
         console.log(error)
         res.json({success:false, message:error.message})
     }
+}
+
+const logoutAdmin = (req, res) => {
+    clearAuthCookie(res, 'admin')
+    res.json({ success: true })
 }
 
 /// API to get all doctors list for admin panel
@@ -191,4 +199,4 @@ const appointmentCancel = async (req, res) => {
     }
  }
 
-export {addDoctor, loginAdmin, allDoctors, appointmentsAdmin, appointmentCancel, adminDashboard}
+export {addDoctor, loginAdmin, logoutAdmin, allDoctors, appointmentsAdmin, appointmentCancel, adminDashboard}

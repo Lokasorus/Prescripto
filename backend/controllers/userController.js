@@ -5,7 +5,8 @@ import validator from "validator";
 import { v2 as cloudinary } from "cloudinary";
 
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
+import createToken from "../utils/createToken.js";
+import { clearAuthCookie, setAuthCookie } from "../utils/authCookie.js";
 import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
 import appointmentModel from "../models/appointmentModel.js";
@@ -46,9 +47,10 @@ const registerUser = async (req, res) => {
     const user = await newUser.save();
     //_id propeerty in user object by using this we will get a token
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
+    const token = createToken({ id: user._id });
 
-    res.json({ success: true, token });
+    setAuthCookie(res, 'user', token)
+    res.json({ success: true });
   } catch (error) {
     console.log(error);
     res.json({ success: false, message: error.message });
@@ -66,8 +68,9 @@ const loginUser = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (isMatch) {
-      const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
-      return res.json({ success: true, token });
+      const token = createToken({ id: user._id });
+      setAuthCookie(res, 'user', token)
+      return res.json({ success: true });
     } else {
       return res.json({ success: false, message: "Invalid Credentials" });
     }
@@ -76,6 +79,11 @@ const loginUser = async (req, res) => {
     res.json({ success: false, message: error.message });
   }
 };
+
+const logoutUser = (req, res) => {
+  clearAuthCookie(res, 'user')
+  res.json({ success: true })
+}
 
 //Get profile data api
 const getProfile = async (req, res) => {
@@ -325,6 +333,7 @@ const verifyRazorpay = async (req, res) => {
 export {
   registerUser,
   loginUser,
+  logoutUser,
   getProfile,
   updateProfile,
   bookAppointment,

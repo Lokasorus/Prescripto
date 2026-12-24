@@ -362,8 +362,7 @@ class HealthCheckService {
         const response = await fetch(healthEndpoint, {
             method: 'GET',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.getAuthToken()}`
+                'Content-Type': 'application/json'
             }
         });
 
@@ -388,9 +387,6 @@ class HealthCheckService {
         try {
             const response = await fetch('/api/health/database', {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${this.getAuthToken()}`
-                }
             });
 
             const data = await response.json();
@@ -419,7 +415,6 @@ class HealthCheckService {
             const response = await fetch('/api/auth/validate', {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${this.getAuthToken()}`,
                     'Content-Type': 'application/json'
                 }
             });
@@ -447,9 +442,6 @@ class HealthCheckService {
         try {
             const response = await fetch('/api/payments/health', {
                 method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${this.getAuthToken()}`
-                }
             });
 
             const data = await response.json();
@@ -519,10 +511,7 @@ class HealthCheckService {
     async checkEmailService() {
         try {
             const response = await fetch('/api/notifications/email/health', {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${this.getAuthToken()}`
-                }
+                method: 'GET'
             });
 
             const data = await response.json();
@@ -544,10 +533,7 @@ class HealthCheckService {
     async checkSMSService() {
         try {
             const response = await fetch('/api/notifications/sms/health', {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${this.getAuthToken()}`
-                }
+                method: 'GET'
             });
 
             const data = await response.json();
@@ -569,10 +555,7 @@ class HealthCheckService {
     async checkFileStorage() {
         try {
             const response = await fetch('/api/files/health', {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${this.getAuthToken()}`
-                }
+                method: 'GET'
             });
 
             const data = await response.json();
@@ -704,7 +687,7 @@ class HealthCheckService {
             https: location.protocol === 'https:',
             csp: this.hasContentSecurityPolicy(),
             xFrameOptions: this.hasXFrameOptions(),
-            tokenPresent: !!this.getAuthToken(),
+            authCookieEnabled: navigator.cookieEnabled,
             sessionSecure: this.isSessionSecure()
         };
 
@@ -941,10 +924,6 @@ class HealthCheckService {
 
     generateHealthId() {
         return `health_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    }
-
-    getAuthToken() {
-        return localStorage.getItem('token') || sessionStorage.getItem('token');
     }
 
     emitHealthEvent(eventName, data) {

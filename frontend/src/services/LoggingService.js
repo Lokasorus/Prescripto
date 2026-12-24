@@ -309,8 +309,7 @@ class LoggingService {
             await fetch(this.config.endpoints.logs, {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.getAuthToken()}`
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
                     logs: logsToSend,
@@ -333,8 +332,7 @@ class LoggingService {
             await fetch(this.config.endpoints.errors, {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.getAuthToken()}`
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
                     error: logEntry,
@@ -355,8 +353,7 @@ class LoggingService {
             await fetch('/api/security/alert', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.getAuthToken()}`
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
                     event: logEntry,
@@ -477,13 +474,6 @@ class LoggingService {
      */
     generateLogId() {
         return `log-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    }
-
-    /**
-     * Get authentication token
-     */
-    getAuthToken() {
-        return localStorage.getItem('token') || sessionStorage.getItem('token');
     }
 
     /**

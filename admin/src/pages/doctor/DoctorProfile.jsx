@@ -20,7 +20,7 @@ const DoctorProfile = () => {
                 available: profileData.available
             }
 
-            const {data} = await axios.post(backendUrl + '/api/doctor/update-profile', updateData, {headers: {dToken}})
+            const {data} = await axios.post(backendUrl + '/api/doctor/update-profile', updateData)
 
             if(data.success){
                 toast.success(data.message)
@@ -32,7 +32,7 @@ const DoctorProfile = () => {
             
         } catch (error) {
 
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
             console.log(error)
             
         }

@@ -7,6 +7,13 @@ Use `npm ci` and `npm start` in this folder. The server starts listening after i
 | `REDIS_URL` | Redis connection URL for the public doctor directory cache and shared rate limits. Use a private connection and the provider's TLS URL where applicable. |
 | `REDIS_KEY_PREFIX` | Namespace for the deployment's keys if several apps or environments use the same Redis database. Defaults to `prescripto`. |
 | `TRUST_PROXY_HOPS` | Number of trusted proxy hops for `req.ip`. Defaults to zero. Set it only for a deployment with a known ingress path where clients cannot connect directly around the proxy. |
+| `CORS_ORIGINS` | Comma-separated frontend and admin origins allowed to make credentialed requests. Production origins must be listed here. Localhost origins are allowed for development. |
+| `COOKIE_SAME_SITE` | Session-cookie SameSite policy. Defaults to `lax`; cross-site deployments may use `none`, which requires secure cookies and HTTPS. |
+| `COOKIE_SECURE` | Set to `true` to mark cookies Secure outside production. Production always enables Secure cookies. |
+
+Authentication tokens are set as role-specific HttpOnly cookies and are not returned in login responses. The browser sends them automatically with credentialed API requests. Use HTTPS in production; client applications cannot read these cookies.
+
+For the complete request-by-request explanation, see [Authentication, JWTs, and session cookies](../AUTHENTICATION_FLOW.md).
 
 ## Booking and cancellation
 

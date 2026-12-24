@@ -3,12 +3,12 @@ import React, { useState } from 'react'
 import { useContext } from 'react'
 import { AppContext } from '../context/AppContext'
 import { assets } from '../assets/assets'
-import axios from 'axios'
+import api from '../api/api.js'
 import { toast } from 'react-toastify'
 
 const MyProfile = () => {
 
- const { userData, setUserData, token, backendUrl, loadUserProfileData } = useContext(AppContext)  // created the object storing the userData as a state variable, as will be changed constantly and using this we will display the information on my profiile page
+ const { userData, setUserData, loadUserProfileData } = useContext(AppContext)  // created the object storing the userData as a state variable, as will be changed constantly and using this we will display the information on my profiile page
 
   const [isEdit, setIsEdit] = useState(false) // whether user has clicked on edit button or not
 
@@ -36,7 +36,7 @@ const MyProfile = () => {
 
       //api call to update the profile data
 
-      const {data} = await axios.post(backendUrl + '/api/user/update-profile', formData, {headers: { token }})
+      const {data} = await api.post('/api/user/update-profile', formData)
 
       // If the update is successful, update the userData state
 
@@ -52,7 +52,7 @@ const MyProfile = () => {
     } catch (error) {
 
       console.log(error)
-      toast.error(error.message)
+      if (!error.sessionExpired) toast.error(error.message)
       
     }
      
