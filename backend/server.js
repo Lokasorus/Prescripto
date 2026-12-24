@@ -23,18 +23,6 @@ const isAllowedOrigin = origin => allowedOriginPatterns.some(allowed =>
     typeof allowed === 'string' ? allowed === origin : allowed.test(origin)
 )
 
-// Trust proxy configuration
-// For future Use: If the app is behind a proxy (like Nginx or Heroku), you can set TRUST_PROXY_HOPS to the number of proxies in front of your app.
-const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0)
-
-if (!Number.isSafeInteger(proxyHops) || proxyHops < 0) {
-    throw new Error('Invalid TRUST_PROXY_HOPS')
-}
-
-if (proxyHops) {
-    app.set('trust proxy', proxyHops)
-}
-
 // Middlewares
 app.use(express.json())
 app.use(cookieParser())

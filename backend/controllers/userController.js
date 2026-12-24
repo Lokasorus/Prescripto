@@ -11,7 +11,6 @@ import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
 import appointmentModel from "../models/appointmentModel.js";
 import { cancelActiveAppointment, normalizeSlot } from '../services/appointments.js'
-import { invalidateDoctorDirectory } from '../services/doctorDirectory.js'
 
 //API to register user
 
@@ -163,7 +162,6 @@ const bookAppointment = async (req, res) => {
             userId, docId: String(docData._id), userData, docData,
             amount: docData.fee, slotTime, slotDate: slot.date, slotKey: slot.key, date: Date.now()
         })
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment booked' })
     } catch (error) {
         if (error.code === 11000 && error.keyPattern?.slotKey) {
@@ -198,7 +196,6 @@ const cancelAppointment = async (req, res) => {
         if (!await cancelActiveAppointment(appointmentId, { userId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment cancelled' })
     } catch (error) {
         console.log(error)

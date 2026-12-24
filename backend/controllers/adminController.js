@@ -9,7 +9,6 @@ import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js'
 import appointmentModel from '../models/appointmentModel.js'
 import userModel from '../models/userModel.js'
 import { cancelActiveAppointment } from '../services/appointments.js'
-import { invalidateDoctorDirectory } from '../services/doctorDirectory.js'
 const addDoctor = async (req, res) => {
     try {
         const {name, email, password, speciality, degree, experience, about, fee, address} = req.body
@@ -80,7 +79,6 @@ const addDoctor = async (req, res) => {
 
        const newDoctor = new doctorModel(doctorData)
        await newDoctor.save()
-       await invalidateDoctorDirectory()
 
        res.json({success: true, message:"Doctor added"})
         
@@ -162,7 +160,6 @@ const appointmentCancel = async (req, res) => {
         if (!await cancelActiveAppointment(req.body.appointmentId, {})) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment cancelled' })
     } catch (error) {
         console.log(error)

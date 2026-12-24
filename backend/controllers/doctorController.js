@@ -4,7 +4,7 @@ import createToken from '../utils/createToken.js'
 import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js'
 import appointmentModel from '../models/appointmentModel.js'
 import { cancelActiveAppointment } from '../services/appointments.js'
-import { invalidateDoctorDirectory, listPublicDoctors } from '../services/doctorDirectory.js'
+import { listPublicDoctors } from '../services/doctorDirectory.js'
 
 const changeAvailability = async (req, res) => {
     try {
@@ -13,7 +13,6 @@ const changeAvailability = async (req, res) => {
 
         const docData = await doctorModel.findById(docId)
         await doctorModel.findByIdAndUpdate(docId, {available: !docData.available})
-        await invalidateDoctorDirectory()
         res.json({
             success:true, message: 'Availability changed'
         })
@@ -26,8 +25,7 @@ const changeAvailability = async (req, res) => {
 
 const doctorList = async (req, res) => {
     try {
-        const { doctors, cache } = await listPublicDoctors()
-        res.set('X-Directory-Cache', cache)
+        const doctors = await listPublicDoctors()
         res.json({ success: true, doctors })
     } catch (error) {
         console.log(error)
@@ -125,7 +123,6 @@ const appointmentCancel = async (req, res) => {
         if (!await cancelActiveAppointment(appointmentId, { docId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment cancelled' })
     } catch (error) {
         console.log(error)
@@ -201,8 +198,6 @@ const updateDoctorProfile = async (req,res) =>{
         const {docId, fee, address, available} = req.body
 
         await doctorModel.findByIdAndUpdate(docId, {fee, address, available})
-        await invalidateDoctorDirectory()
-
         res.json({
             success:true,
             message:"Profile updated"
