@@ -27,7 +27,7 @@ The patient portal and admin/doctor portal are separate React applications. Both
 
 Cloudinary and Razorpay accounts are only needed when testing image-upload and online-payment features. They are not required to start the applications when the optional-integration handling described below is present.
 
-There is no root-level `package.json` and no Dockerfile or Docker Compose configuration in this repository. Install and run each application from its own directory.
+There is no root-level `package.json` or Dockerfile. A Docker Compose configuration is included for local MongoDB; start it with `docker compose up -d mongo` if you use Docker. Otherwise, use a local MongoDB instance or MongoDB Atlas.
 
 ### 1. Install dependencies
 
@@ -48,71 +48,21 @@ Each application has its own `package.json` and `package-lock.json`. Keep the lo
 
 ### 2. Configure environment variables
 
-Create a separate `.env` file in each application directory. Do not commit populated `.env` files or put backend secrets in either frontend application.
-
-#### `backend/.env`
-
-```env
-PORT=4000
-TRUST_PROXY_HOPS=0
-
-# MongoDB connection string
-MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@YOUR_CLUSTER.mongodb.net/?retryWrites=true&w=majority
-
-# JWT signing secret
-JWT_SECRET=replace_with_a_long_random_secret
-
-# Admin login credentials
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=replace_with_a_strong_local_password
-
-# Cloudinary — optional; required for image uploads
-CLOUDINARY_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_SECRET_KEY=
-
-# Razorpay — optional; required for online payments
-RAZORPAY_KEY_ID=
-RAZORPAY_KEY_SECRET=
-CURRENCY=INR
-```
-
-For a local MongoDB instance instead of Atlas, use:
-
-```env
-MONGODB_URI=mongodb://127.0.0.1:27017
-```
-
-The backend selects the `prescripto` database through Mongoose's `dbName` option. Keep the Atlas connection string intact; do not append `/prescripto` after its query parameters.
-
-For MongoDB Atlas, make sure the database user has the required permissions and your current IP address is allowed under Atlas Network Access. URL-encode special characters in the database password when placing it in the connection string.
-
-Generate a random JWT secret, for example:
+Copy each application's example file to `.env` in that same directory:
 
 ```bash
-openssl rand -base64 32
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+cp admin/.env.example admin/.env
 ```
 
-`TRUST_PROXY_HOPS` defaults to `0` when omitted. Keep it at `0` for direct local access. Set it in a deployment only when the actual trusted proxy topology is known and the proxy sanitizes forwarded headers correctly; do not enable proxy trust by guessing.
+In `backend/.env`, replace `JWT_SECRET` with a unique random value (for example, generate one with `openssl rand -base64 32`) and set a strong `ADMIN_PASSWORD`. The default MongoDB URI is for a local MongoDB instance; for Atlas, set `MONGODB_URI` to your cluster connection string. The backend selects the `prescripto` database through Mongoose's `dbName` option. URL-encode special characters in an Atlas database password.
 
-#### `frontend/.env`
+The backend example lists all server-side settings used by the API, including allowed browser origins, session-cookie options, and optional Cloudinary and Razorpay credentials. Cloudinary values can remain blank to disable image uploads; Razorpay credentials can remain blank to disable online payments. Configure all three Cloudinary values together when enabling uploads.
 
-```env
-VITE_BACKEND_URL=http://localhost:4000
+The frontend example's `VITE_RAZORPAY_KEY_ID` is the public Checkout Key ID and is only needed for online payments. `VITE_` variables are included in browser-side code: never put `JWT_SECRET`, `CLOUDINARY_SECRET_KEY`, `RAZORPAY_KEY_SECRET`, or other private credentials in either frontend `.env` file. In production, set each app's backend URL and the backend's allowed origins to the deployed HTTPS URLs. Cross-site deployments need `COOKIE_SAME_SITE=none` and secure cookies; production automatically enables the Secure cookie flag.
 
-# Razorpay Checkout public Key ID — required only for online payments
-VITE_RAZORPAY_KEY_ID=
-```
-
-#### `admin/.env`
-
-```env
-VITE_BACKEND_URL=http://localhost:4000
-```
-
-Vite variables prefixed with `VITE_` are exposed to browser-side code. Only put values intended to be public there. In particular, never put `JWT_SECRET`, `CLOUDINARY_SECRET_KEY` or `RAZORPAY_KEY_SECRET` in a frontend or admin `.env` file.
-
-Restart the relevant development server after changing its `.env` file.
+Do not commit populated `.env` files. Restart the relevant development server after changing its `.env` file.
 
 ### 3. Start the applications
 

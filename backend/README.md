@@ -1,10 +1,12 @@
 # Prescripto backend
 
-Use `npm ci` and `npm start` in this folder. The server starts listening after it connects to MongoDB and prepares the appointment indexes. Keep the existing MongoDB, JWT, admin, Cloudinary and Razorpay environment variables configured.
+Copy [`.env.example`](./.env.example) to `.env` and configure the required MongoDB, JWT, and admin credentials before starting the server. Cloudinary and Razorpay settings are optional; leave their values blank to disable those integrations. See the [local development setup](../Readme.md#2-configure-environment-variables) for configuration details.
+
+Use `npm ci` and `npm start` in this folder. The server listens after connecting to MongoDB and running Cloudinary configuration; Cloudinary may be left unconfigured.
 
 | Environment variable | Purpose |
 | --- | --- |
-| `CORS_ORIGINS` | Comma-separated frontend and admin origins allowed to make credentialed requests. Production origins must be listed here. Localhost origins are allowed for development. |
+| `CORS_ORIGINS` | Comma-separated exact origins allowed to make credentialed requests. `FRONTEND_URL` and `ADMIN_URL` also add allowed origins; HTTP or HTTPS localhost/127.0.0.1 origins are allowed for development. Configure production origins using one of these variables. |
 | `COOKIE_SAME_SITE` | Session-cookie SameSite policy. Defaults to `lax`; cross-site deployments may use `none`, which requires secure cookies and HTTPS. |
 | `COOKIE_SECURE` | Set to `true` to mark cookies Secure outside production. Production always enables Secure cookies. |
 
@@ -14,9 +16,9 @@ For the complete request-by-request explanation, see [Authentication, JWTs, and 
 
 ## Booking and cancellation
 
-An appointment is the authoritative reservation. Booking normalizes the date and time, so `09:30` and `9:30 AM` match the same slot. A partial unique index allows one active appointment per doctor and slot. Cancelling sets `cancelled` on the same appointment, which releases its unique key for a new booking. Retrying a cancellation affects only the original appointment. Two simultaneous bookings for the same slot yield one success and an HTTP 409 for the competing write. Completed visits retain their reservations.
+Booking normalizes the date and time and stores a slot key on each new appointment. Cancelling marks the appointment as cancelled; retrying a cancellation only affects that appointment, and completed visits cannot be cancelled. The appointment model defines a partial unique index intended to prevent duplicate active bookings, and `prepareAppointmentStorage()` contains the legacy-slot backfill and index creation.
 
-Before rolling out against a database created by the prior version, pause booking writes from the prior backend. Startup fills in missing slot keys on legacy active appointments and builds the indexes. If a legacy time cannot be normalized or two active appointments already refer to the same slot, startup stops so the records can be resolved explicitly. It does not delete or silently cancel appointments. This is a schema rollout requirement for the public deployment. The frontend and backend should be released together so the new client always sends locale-independent slot times.
+**Important:** `prepareAppointmentStorage()` is not currently called by server startup. The unique index and legacy backfill therefore are not automatically installed, so concurrent bookings are not guaranteed to be exclusive and startup does not reject duplicate legacy slots. Do not rely on the intended index-based conflict behavior until that initializer is wired into startup and the migration is run against existing data.
 
 ## Operational checks and tests
 
