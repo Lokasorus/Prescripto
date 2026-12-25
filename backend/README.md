@@ -2,7 +2,7 @@
 
 Copy [`.env.example`](./.env.example) to `.env` and configure the required MongoDB, JWT, and admin credentials before starting the server. Cloudinary and Razorpay settings are optional; leave their values blank to disable those integrations. See the [local development setup](../Readme.md#2-configure-environment-variables) for configuration details.
 
-Use `npm ci` and `npm start` in this folder. The server listens after connecting to MongoDB and running Cloudinary configuration; Cloudinary may be left unconfigured.
+Use `npm ci` and `npm start` in this folder. The server listens after connecting to MongoDB and running Cloudinary configuration; Cloudinary may be left unconfigured. The included Render Blueprint sets this folder as the service root; see the [deployment instructions](../Readme.md#deploying-the-backend-on-render).
 
 | Environment variable | Purpose |
 | --- | --- |
@@ -20,6 +20,18 @@ Booking normalizes the date and time and stores a slot key on each new appointme
 
 **Important:** `prepareAppointmentStorage()` is not currently called by server startup. The unique index and legacy backfill therefore are not automatically installed, so concurrent bookings are not guaranteed to be exclusive and startup does not reject duplicate legacy slots. Do not rely on the intended index-based conflict behavior until that initializer is wired into startup and the migration is run against existing data.
 
-## Operational checks and tests
+## Rate limiting, operational checks, and tests
 
-The backend currently has no request rate limiter, Redis cache, health/readiness endpoints, or automated test suite. The doctor directory still derives booked slots from MongoDB on each request. See [Backend quality roadmap](./QUALITY_ROADMAP.md) for checks, monitoring, and tests to consider before expanding or deploying the API.
+The API applies four in-memory rate limits: 300 requests per IP per minute
+globally, 20 auth requests per IP per 15 minutes, 120 protected requests per
+verified identity per minute, and 5 uploads per identity per 10 minutes. These
+counters reset on process restart and are not shared across multiple backend
+instances. The current auth limit is IP-based; there is no separate
+account-based login limit. See [rate-limiting-design.md](./rate-limiting-design.md)
+for the non-binding design reference.
+
+There is no Redis-backed cache, health/readiness endpoint, or automated backend
+test suite. `npm test` runs Node's test runner, which currently discovers zero
+tests. The doctor directory still derives booked slots from MongoDB on each
+request. See [Backend quality roadmap](./QUALITY_CHECKS_ROADMAP.md) for
+proposed checks, monitoring, and tests.

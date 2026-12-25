@@ -1,8 +1,16 @@
 # Prescripto — Simplified Rate-Limiting Design
 
-**Status:** Proposed design only. No project files changed.  
-**Basis:** The uploaded Prescripto ZIP.  
+**Status:** Non-binding design reference. Backend rate limiting and frontend 429 notifications are now implemented.
+**Basis:** Initial proposal; current runtime behavior is defined by the middleware and route wiring.
 **Goal:** Add useful abuse protection without creating a limiter for every endpoint or introducing Redis prematurely.
+
+The implementation uses the four limiter layers described below, but this
+proposal is not a complete description of runtime behavior. The proposed
+account-based auth sub-limit is not implemented; the current auth limiter is
+IP-based only. User and doctor auth middleware now set `req.auth.userId` and
+`req.auth.docId`; admin auth sets `req.auth.role`. Both portals display a toast
+for API responses with status `429`. The server does not configure Express
+proxy trust; deployed `req.ip` behavior still needs verification.
 
 ## 1. The simple plan
 
@@ -34,7 +42,7 @@ JSON + cookie parsing
         +---- Public login/register
         |          |
         |          v
-        |   AUTH LIMITER (IP + account key)
+        |   AUTH LIMITER (IP; account-key sub-limit proposed only)
         |          |
         |          v
         |   Controller → DB / JWT
@@ -59,10 +67,10 @@ JSON + cookie parsing
 **Upload route special case:**
 
 ```text
-Global IP limiter → authUser → user/upload limiter → Multer → controller
+Global IP limiter → authUser → authenticated API limiter → upload limiter → Multer → controller
 ```
 
-First move verified identity from `req.body` to a server-owned field like `req.auth`. Then reordering `authUser` before Multer is safe for controllers that need the authenticated ID. Don't let the limiter or controller trust a submitted `userId`.
+Verified identity is now stored in `req.auth` before upload middleware runs. Keep that order; don't let the limiter or controller trust a submitted `userId`.
 
 ## 3. Policy defaults (initial, not measured)
 
@@ -70,9 +78,9 @@ First move verified identity from `req.body` to a server-owned field like `req.a
 |---|---|---:|---|
 | Global API | All `/api` routes | 300 requests / minute | IP |
 | Auth limiter | Patient, doctor, admin login + patient registration | 20 attempts / 15 minutes | IP |
-| Auth account sub-limit | Login attempts | 10 / 15 minutes | HMAC of normalized email or configured admin identity |
-| Authenticated API limiter | Protected patient, doctor, admin routes | 120 requests / minute | Role + verified ID |
-| Upload limiter | Routes that invoke Multer | 5 uploads / 10 minutes | Role + verified ID |
+| Proposed only: auth account sub-limit | Login attempts | 10 / 15 minutes | HMAC of normalized email or configured admin identity; not implemented |
+| Authenticated API limiter | Protected patient, doctor, admin routes | 120 requests / minute | Verified patient/doctor ID; admin IP |
+| Upload limiter | Routes that invoke Multer | 5 uploads / 10 minutes | Verified patient/doctor ID; admin IP |
 
 These are conservative starting values for development/demo and must be tuned against legitimate use. The global IP and authenticated-user limit are broad protection, not a claim that these exact quotas are empirically correct.
 
@@ -85,8 +93,8 @@ These are conservative starting values for development/demo and must be tuned ag
 - Keep JSON and cookie parsing before routes that need those values.
 - Keep existing routers and error handling.
 
-### `backend/middlewares/rateLimiters.js` (new)
-Create only:
+### `backend/middlewares/rateLimiters.js`
+The implementation exports:
 - `globalApiLimiter`
 - `authLimiter`
 - `authenticatedApiLimiter`
@@ -97,7 +105,7 @@ Use `express-rate-limit`, fixed window, in-memory store, standard headers enable
 ### `backend/routes/userRoute.js`
 - Apply `authLimiter` to login and registration.
 - Apply authenticated limiter after `authUser` to protected routes.
-- Profile upload: `authUser → uploadLimiter → Multer → controller`.
+- Profile upload: `authUser → authenticatedApiLimiter → uploadLimiter → Multer → controller`.
 
 ### `backend/routes/doctorRoute.js`
 - Apply `authLimiter` to doctor login.
@@ -113,21 +121,20 @@ Avoid attaching the same authenticated limiter both globally and per route. Pref
 
 ## 5. Identity rules
 
-- Before login: IP from Express `req.ip`, only after correct proxy trust configuration.
-- Login account key: normalized email transformed with HMAC and a dedicated backend secret; never use raw email as the limiter key.
-- After login: verified `req.auth.role` + `req.auth.id`.
+- Before login: current limiters use Express `req.ip`; verify proxy trust before relying on client IPs in deployment.
+- Login account key: an HMAC of normalized email is a proposal only; it is not implemented.
+- After login: verified `req.auth.userId` for patients, `req.auth.docId` for doctors, or `req.auth.role` for the configured admin.
 - Admin: fixed configured admin identity plus IP, because this app uses configured admin credentials rather than an individual admin account record.
 - Never use `req.body.userId` as the rate-limit identity.
 
-**Required small auth cleanup:** authentication middleware currently places IDs in `req.body`. Move verified identity to `req.auth`, then update controllers to read the trusted identity from there. This also prevents Multer/body parsing from confusing trusted identity with client input.
+**Current auth contract:** authentication middleware places verified identity in `req.auth`, not `req.body`. Controllers and authenticated limiters use that server-owned identity.
 
 ## 6. Algorithm and storage
 
 - **Algorithm:** Fixed window. Easy to understand, low overhead, adequate for this initial request-quota use.
 - **Library:** `express-rate-limit`.
-- **Storage:** In-memory for local development and a single Node process.
-- **No Redis now:** The ZIP declares a Render backend service but doesn't establish that multiple backend instances are running. Don't add Redis just for the sake of calling it production-grade.
-- **Scale later:** If multiple backend instances must enforce one shared quota, switch to a Redis-backed store. In-memory counters are per process and reset on restart.
+- **Storage:** The current implementation uses the in-memory store, so counters are process-local.
+- **No Redis store is configured:** If multiple backend instances must enforce one shared quota, select and test a shared store. In-memory counters reset on restart and are not shared across instances.
 
 ## 7. 429 response and frontend
 
@@ -143,18 +150,18 @@ Return a consistent response:
 
 Send `Retry-After` and standard rate-limit headers. Configure CORS to expose `Retry-After` so browser Axios can read it.
 
-Frontend:
-- Add 429 handling to the existing patient Axios interceptor.
-- Show a clear cooldown message.
-- Disable repeat actions temporarily where appropriate.
-- Don't automatically retry booking or payment requests.
-- Admin can adopt the same behavior in its shared API client when convenient; don't refactor all admin Axios calls solely for this feature.
+Implemented behavior:
+- The patient Axios client and admin/doctor Axios interceptor show the backend 429 message, with a fallback message.
+- Local error handlers skip their own toast for 429 responses to avoid duplicate popups.
+- The frontend does not automatically retry booking or payment requests.
+
+Disabling actions during the cooldown is not implemented.
 
 ## 8. Failure and limitations
 
 - Memory store reset on backend restart is acceptable for this initial design; it means quotas reset, not that the app data is lost.
 - If multiple instances are added, memory counters won't be shared—move to Redis then.
-- IP limits can affect users behind shared NAT; account/user limits help balance that.
+- IP limits can affect users behind shared NAT; the authenticated-user limit provides a separate bucket after sign-in. The proposed account-based auth sub-limit is not implemented.
 - Proxy trust must be configured correctly or IP-based limits may group users incorrectly or be spoofable.
 - Rate limiting does not replace JWT authentication, ownership checks, payment verification, validation, upload size/type limits, or database uniqueness constraints.
 - Keep upload size/type validation as a separate protection; the upload limiter only limits frequency.
@@ -163,8 +170,8 @@ Frontend:
 
 - Under limit returns normal response; over limit returns 429.
 - Separate IPs and separate authenticated users have separate buckets.
-- Same account login attempts from different IPs hit the account sub-limit.
-- Invalid/missing email doesn't create one shared blank-account bucket.
+- Current auth attempts are limited per IP.
+- If an account-based auth sub-limit is implemented later, test that attempts for the same account from different IPs share the intended bucket and invalid/missing emails do not collapse into a blank-account bucket.
 - Unauthenticated upload is rejected before Multer runs.
 - Authenticated upload is limited before Multer.
 - Existing login, profile, booking, payment, doctor and admin routes still work.
@@ -184,7 +191,11 @@ Do **not** initially add:
 
 Add complexity only when a concrete abuse case or production observation requires it.
 
-## 11. Implementation order
+## 11. Original proposed implementation order
+
+This is the proposal's historical sequence, not a list of remaining implementation
+tasks. Proxy trust still requires deployment-specific verification, and the
+repository currently has no automated backend tests.
 
 1. Confirm proxy trust / `req.ip` behavior in deployment.
 2. Move authenticated identity to `req.auth` and update affected controllers.

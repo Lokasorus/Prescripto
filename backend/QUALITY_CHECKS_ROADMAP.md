@@ -6,9 +6,9 @@ This is a proposal for backend quality work to add when needed. It describes **f
 
 - The API starts only after MongoDB and Cloudinary initialization in `server.js`. The root `GET /` route returns `API WORKING`; it is not a dependency health or readiness check.
 - There are no dedicated liveness/readiness endpoints, structured request logs, metrics, alert integrations, or backend automated tests.
-- `npm test` in `package.json` is a placeholder that exits with “Error: no test specified.”
-- Redis caching and the application rate limiter have been removed. The public doctor directory still loads doctors and upcoming appointments from MongoDB and calculates `slots_booked` for the response.
-- There is currently no API-level rate limiting. Before exposing authentication endpoints publicly, add limits at the API gateway/WAF or intentionally reintroduce a tested application limiter.
+- `npm test` runs Node's built-in test runner, but the repository currently contains no backend test files, so it exits successfully after discovering zero tests.
+- The API has in-memory fixed-window rate limiters. Limits are per process and reset on restart; there is no Redis-backed shared store or Redis cache. The public doctor directory still loads doctors and upcoming appointments from MongoDB and calculates `slots_booked` for the response.
+- Before public deployment, verify that Express `req.ip` identifies the real client behind the deployment proxy. If multiple backend instances are used, choose and test shared rate-limit storage.
 
 ## Checks worth adding
 
@@ -72,7 +72,7 @@ Run these against a disposable MongoDB test database so indexes and concurrent w
 - Doctor-list responses contain the expected booked slots, and changes made by booking/cancellation appear on the next uncached read.
 - Dashboard counts and appointment ownership filters return only the expected records.
 
-### Rate-limit tests if protection is reintroduced
+### Rate-limit tests
 
 Test the exact threshold and window behavior, `429` response and `Retry-After`, IPv4/IPv6 client keying, and multi-instance behavior if a shared store is used. Redis must be explicitly connected and its outage policy tested before it is selected as the store. A local in-memory limiter is not a shared limit across multiple server instances.
 

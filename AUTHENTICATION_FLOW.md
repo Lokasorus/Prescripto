@@ -56,7 +56,7 @@ On startup, [admin/src/context/AdminContext.jsx](admin/src/context/AdminContext.
 ## 2. Patient signup
 
 1. [frontend/src/pages/Login.jsx](frontend/src/pages/Login.jsx) collects the name, email, and password and sends `POST /api/user/register` through `api.js`.
-2. [backend/routes/userRoute.js](backend/routes/userRoute.js) applies the shared `limitAuth` rate limit and calls `registerUser` in [backend/controllers/userController.js](backend/controllers/userController.js).
+2. [backend/server.js](backend/server.js) applies the global API IP limit. [backend/routes/userRoute.js](backend/routes/userRoute.js) then applies the shared IP-based `authLimiter` to registration and calls `registerUser` in [backend/controllers/userController.js](backend/controllers/userController.js).
 3. `registerUser` checks required fields, validates the email, and enforces a minimum password length. It hashes the password with `bcrypt` before saving the patient using [backend/models/userModel.js](backend/models/userModel.js). The plaintext password is not stored in MongoDB.
 4. After the database save succeeds, the controller creates a JWT containing the new user's ID with [backend/utils/createToken.js](backend/utils/createToken.js).
 5. The controller passes that JWT to `setAuthCookie(res, 'user', token)` from [backend/utils/authCookie.js](backend/utils/authCookie.js). Express responds with a `Set-Cookie` header and a JSON body containing only `{ success: true }`.
@@ -67,7 +67,7 @@ Signup creates the account **and signs the user in**; there is no second login r
 ## 3. Patient login
 
 1. [frontend/src/pages/Login.jsx](frontend/src/pages/Login.jsx) sends `POST /api/user/login` with the email and password.
-2. [backend/routes/userRoute.js](backend/routes/userRoute.js) applies `limitAuth` and calls `loginUser`.
+2. [backend/server.js](backend/server.js) applies the global API IP limit. [backend/routes/userRoute.js](backend/routes/userRoute.js) then applies the shared IP-based `authLimiter` and calls `loginUser`.
 3. `loginUser` loads the account from MongoDB and uses `bcrypt.compare` to compare the submitted password with the stored hash.
 4. On a match, it creates a signed JWT with the user's database ID and sets the `user_session` cookie. It does not return the JWT in JSON.
 5. The same profile-loading request described above verifies the session from the browser cookie and updates the UI.
@@ -127,13 +127,13 @@ The request path is:
 
 1. Axios sends the request with credentials enabled. The browser attaches `user_session` automatically when cookie rules allow it.
 2. [backend/server.js](backend/server.js) has already run `cookie-parser`, so the middleware can read `req.cookies.user_session`.
-3. [backend/routes/userRoute.js](backend/routes/userRoute.js) declares the booking route as `authUser` followed by the booking limiter and `bookAppointment`.
+3. [backend/server.js](backend/server.js) applies the global API IP limit. [backend/routes/userRoute.js](backend/routes/userRoute.js) declares the booking route as `authUser`, then `authenticatedApiLimiter`, then `bookAppointment`.
 4. [backend/middlewares/authUser.js](backend/middlewares/authUser.js) reads only the patient cookie. It calls `jwt.verify(token, JWT_SECRET)`. This checks the signature and the JWT's expiry; decoding alone would not prove authenticity.
-5. If the token is missing, invalid, or expired, the middleware stops the request with HTTP `401`. Otherwise it puts the verified user ID into `req.body.userId` and calls `next()`.
-6. [backend/controllers/userController.js](backend/controllers/userController.js) uses that server-injected ID when it reads or changes patient-owned records. The request body cannot choose the authenticated patient ID.
+5. If the token is missing, invalid, or expired, the middleware stops the request with HTTP `401`. Otherwise it puts the verified user ID in `req.auth.userId` and calls `next()`.
+6. [backend/middlewares/rateLimiters.js](backend/middlewares/rateLimiters.js) keys the authenticated API limit using that verified identity. [backend/controllers/userController.js](backend/controllers/userController.js) also reads the identity from `req.auth`, so the request body cannot choose the authenticated patient ID.
 7. The controller returns its JSON response. The frontend updates page state from that result.
 
-The doctor flow follows the same pattern with `authDoctor`, `doctor_session`, and a server-injected `req.body.docId`. Admin routes use `authAdmin` and `admin_session`; the admin middleware checks the verified admin role.
+The doctor flow follows the same pattern with `authDoctor`, `doctor_session`, and `req.auth.docId`. Admin routes use `authAdmin` and `admin_session`; the admin middleware checks the verified admin role before the authenticated limiter runs.
 
 Examples of protected routes are in:
 
@@ -154,6 +154,7 @@ Patient signup/login, admin login, and doctor login return success data, not a J
 - Patient logout calls `POST /api/user/logout`. `logoutUser` clears `user_session` using the same cookie path/options. The frontend then clears the in-memory session flag and profile data.
 - Admin/doctor logout calls both role logout endpoints. Each controller clears its role cookie. [admin/src/components/Navbar.jsx](admin/src/components/Navbar.jsx) clears the in-memory role flags after the server responds.
 - When a protected request returns `401`, the patient Axios interceptor dispatches `session-expired`; the admin Axios interceptor dispatches `admin-session-expired`. The relevant context clears its in-memory auth flag and displays a session-expired message when the user had been signed in.
+- When an API request returns `429`, the patient and admin/doctor Axios interceptors display the rate-limit message. Local error handlers do not show a duplicate toast for that response.
 - The JWT itself expires based on `JWT_EXPIRES_IN` (seven days by default). A cookie may still exist after JWT expiry, but `jwt.verify` rejects it; the user must log in again.
 
 The logout endpoints clear cookies in the browser; JWTs are not kept in a server-side revocation list in this implementation.

@@ -141,6 +141,20 @@ Cloudinary is used for image uploads. When all three Cloudinary variables are em
 
 Razorpay is used for online appointment payments. Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `backend/.env`, and the matching public `VITE_RAZORPAY_KEY_ID` in `frontend/.env`. Use credentials from the same Razorpay test-mode account during local development. Without backend payment credentials, payment endpoints should return a clear service-unavailable response instead of preventing the backend from starting.
 
+## Deploying the backend on Render
+
+The included `render.yaml` defines the backend service with `backend/` as its
+root directory. When creating the Blueprint, provide the prompted values for
+`MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `FRONTEND_URL`,
+and `ADMIN_URL`. Use an externally hosted MongoDB connection string; this
+Blueprint does not provision a database. Generate a unique secret for
+`JWT_SECRET`, and set the two URL values to the exact deployed HTTPS origins of
+the patient and admin/doctor portals.
+
+Deploy the patient and admin/doctor portals separately. Set each portal's
+`VITE_BACKEND_URL` to the deployed backend URL. Cloudinary and Razorpay
+credentials remain optional unless those features are enabled.
+
 ## Useful commands
 
 Run each command from its application directory.
