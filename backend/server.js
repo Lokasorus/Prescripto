@@ -10,6 +10,7 @@ import connectCloudinary from './config/cloudinary.js'
 import adminRouter from './routes/adminRoute.js'
 import doctorRouter from './routes/doctorRoute.js'
 import userRouter from './routes/userRoute.js'
+import { globalApiLimiter } from './middlewares/rateLimiters.js'
 
 const app = express()
 const port = process.env.PORT || 4000
@@ -24,8 +25,6 @@ const isAllowedOrigin = origin => allowedOriginPatterns.some(allowed =>
 )
 
 // Middlewares
-app.use(express.json())
-app.use(cookieParser())
 app.use((req, res, next) => {
     const origin = req.get('Origin')
     if (origin && !isAllowedOrigin(origin)) {
@@ -38,8 +37,13 @@ app.use(cors({
     origin: allowedOriginPatterns,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type']
+    allowedHeaders: ['Content-Type'],
+    exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy']
 }))
+
+app.use('/api', globalApiLimiter)
+app.use(express.json())
+app.use(cookieParser())
 
 // API routes
 app.use('/api/admin', adminRouter)

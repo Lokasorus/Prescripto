@@ -19,11 +19,7 @@ const authUser = async (req, res, next) => {
         const token_decode = jwt.verify(token, process.env.JWT_SECRET)
         //decode token = emailid+password
 
-        // Ensure req.body exists (for GET requests it might be undefined)
-        if (!req.body) {
-            req.body = {}
-        }
-        req.body.userId = token_decode.id
+        req.auth = { userId: token_decode.id }
 
         next() // transferred control to next function i.e all-doctors or add doctors
 

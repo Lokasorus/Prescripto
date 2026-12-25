@@ -3,8 +3,10 @@ import { addDoctor, adminDashboard, allDoctors, appointmentCancel, appointmentsA
 import upload from '../middlewares/multer.js'
 import authAdmin from '../middlewares/auth.admin.js'
 import { changeAvailability } from '../controllers/doctorController.js'
+import { authLimiter, authenticatedApiLimiter, uploadLimiter } from '../middlewares/rateLimiters.js'
 
 const adminRouter = express.Router()
+const authenticated = [authAdmin, authenticatedApiLimiter]
 
 // Test route to verify router works
 adminRouter.get('/test', (req, res) => {
@@ -12,15 +14,15 @@ adminRouter.get('/test', (req, res) => {
 })
 
 // Add doctor endpoint with file upload
-adminRouter.post('/add-doctor',authAdmin, upload.single('image'), addDoctor) //using the authadmin middleware to verify token
-adminRouter.post('/login', loginAdmin)
+adminRouter.post('/add-doctor', ...authenticated, uploadLimiter, upload.single('image'), addDoctor)
+adminRouter.post('/login', authLimiter, loginAdmin)
 adminRouter.post('/logout', logoutAdmin)
-adminRouter.get('/session', authAdmin, (req, res) => res.json({ success: true }))
-adminRouter.post('/all-doctors', authAdmin, allDoctors)
-adminRouter.post('/change-availability', authAdmin, changeAvailability)
-adminRouter.get('/appointments', authAdmin, appointmentsAdmin)
-adminRouter.post('/cancel-appointment', authAdmin, appointmentCancel)
-adminRouter.get('/dashboard', authAdmin, adminDashboard)
+adminRouter.get('/session', ...authenticated, (req, res) => res.json({ success: true }))
+adminRouter.post('/all-doctors', ...authenticated, allDoctors)
+adminRouter.post('/change-availability', ...authenticated, changeAvailability)
+adminRouter.get('/appointments', ...authenticated, appointmentsAdmin)
+adminRouter.post('/cancel-appointment', ...authenticated, appointmentCancel)
+adminRouter.get('/dashboard', ...authenticated, adminDashboard)
 
 
 

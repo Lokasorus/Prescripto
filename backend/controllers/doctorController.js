@@ -84,7 +84,7 @@ const appointmentsDoctor = async (req, res) => {
 
     try {
 
-        const {docId} = req.body
+        const { docId } = req.auth
         const appointments = await appointmentModel.find({ docId })
 
         res.json({
@@ -104,7 +104,8 @@ const appointmentsDoctor = async (req, res) => {
 ///API to mark the appointment completed for doctor panel
 const appointmentComplete = async (req, res) => {
     try {
-        const { docId, appointmentId } = req.body
+        const { docId } = req.auth
+        const { appointmentId } = req.body
         const updated = await appointmentModel.findOneAndUpdate(
             { _id: appointmentId, docId, cancelled: false },
             { $set: { isCompleted: true } }
@@ -119,7 +120,8 @@ const appointmentComplete = async (req, res) => {
 
 const appointmentCancel = async (req, res) => {
     try {
-        const { docId, appointmentId } = req.body
+        const { docId } = req.auth
+        const { appointmentId } = req.body
         if (!await cancelActiveAppointment(appointmentId, { docId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
@@ -135,7 +137,7 @@ const appointmentCancel = async (req, res) => {
 const doctorDashboard = async (req, res) => {
     try {
 
-        const {docId} = req.body
+        const { docId } = req.auth
         const [[summary], latestAppointments] = await Promise.all([
             appointmentModel.aggregate([
                 { $match: { docId } },
@@ -175,7 +177,7 @@ const doctorDashboard = async (req, res) => {
 const doctorProfile = async (req, res) => {
     try {
 
-        const {docId} = req.body
+        const { docId } = req.auth
         const profileData = await doctorModel.findById(docId).select('-password')
         
         res.json({
@@ -195,7 +197,8 @@ const doctorProfile = async (req, res) => {
 
 const updateDoctorProfile = async (req,res) =>{
     try {
-        const {docId, fee, address, available} = req.body
+        const { docId } = req.auth
+        const { fee, address, available } = req.body
 
         await doctorModel.findByIdAndUpdate(docId, {fee, address, available})
         res.json({

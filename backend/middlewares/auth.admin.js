@@ -24,6 +24,8 @@ const authAdmin = async (req, res, next) => {
             })
         }
 
+        req.auth = { role: token_decode.role }
+
         next() // transferred control to next function i.e all-doctors or add doctors
 
     } catch {

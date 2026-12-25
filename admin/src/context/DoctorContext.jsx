@@ -37,7 +37,7 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
             console.log(error)
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -54,7 +54,7 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
              console.log(error)
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
             
         }
     }
@@ -71,7 +71,7 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
              console.log(error)
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
             
         }
     }
@@ -92,7 +92,7 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
             console.log(error)
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -120,7 +120,7 @@ const DoctorContextProvider = (props) => {
         } catch (error) {
             console.log('❌ Error occurred:', error)
             console.log('Error response:', error.response?.data)
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -142,7 +142,7 @@ const DoctorContextProvider = (props) => {
                 if (data.success) setDToken(true)
             })
             .catch(error => {
-                if (error.response?.status !== 401) toast.error(error.message)
+                if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
             })
     }, [backendUrl])
 

@@ -20,7 +20,7 @@ const Navbar = () => { // capital N bcoz component
       setToken(false)
       setUserData(false)
     } catch (error) {
-      if (!error.sessionExpired) {
+      if (!error.sessionExpired && error.response?.status !== 429) {
         toast.error(error.response?.data?.message || error.message)
       }
     }

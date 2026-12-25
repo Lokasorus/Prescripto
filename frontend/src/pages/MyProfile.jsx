@@ -52,7 +52,7 @@ const MyProfile = () => {
     } catch (error) {
 
       console.log(error)
-      if (!error.sessionExpired) toast.error(error.message)
+      if (!error.sessionExpired && error.response?.status !== 429) toast.error(error.message)
       
     }
      

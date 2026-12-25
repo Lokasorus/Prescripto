@@ -90,7 +90,7 @@ const getProfile = async (req, res) => {
     //getting the userid using the authentication
     //user will send the token and by using that we will get the user id
     //now to change the header into the user id we will create a middleware authUser
-    const { userId } = req.body;
+    const { userId } = req.auth;
     const userData = await userModel.findById(userId).select("-password");
 
     res.json({ success: true, userData });
@@ -103,7 +103,8 @@ const getProfile = async (req, res) => {
 ///api to update user profile
 const updateProfile = async (req, res) => {
   try {
-    const { userId, name, phone, address, dob, gender } = req.body;
+    const { userId } = req.auth;
+    const { name, phone, address, dob, gender } = req.body;
     const imageFile = req.file;
 
     if (!name || !phone || !address || !dob || !gender) {
@@ -145,7 +146,8 @@ const updateProfile = async (req, res) => {
 
 const bookAppointment = async (req, res) => {
     try {
-        const { userId, docId, slotDate, slotTime } = req.body
+        const { userId } = req.auth
+        const { docId, slotDate, slotTime } = req.body
         const slot = normalizeSlot(slotDate, slotTime)
         if (!slot || !/:(00|30)$/.test(slot.time)) {
             return res.status(400).json({ success: false, message: 'Choose a valid half-hour appointment slot' })
@@ -176,7 +178,7 @@ const bookAppointment = async (req, res) => {
 
 const listAppointment = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const { userId } = req.auth;
     const appointments = await appointmentModel.find({ userId }); // finding the appointment with the userId
 
     res.json({
@@ -192,7 +194,8 @@ const listAppointment = async (req, res) => {
 
 const cancelAppointment = async (req, res) => {
     try {
-        const { userId, appointmentId } = req.body
+        const { userId } = req.auth
+        const { appointmentId } = req.body
         if (!await cancelActiveAppointment(appointmentId, { userId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
