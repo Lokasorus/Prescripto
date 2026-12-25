@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useContext } from 'react'
 import { AppContext } from '../context/AppContext'
-import axios from 'axios'
+import api from '../api/api.js'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify';
@@ -15,7 +15,7 @@ const Login = () => {
   const[password, setPassword] = useState('')
   const[name, setName] = useState('')
 
-  const {backendUrl, token, setToken} = useContext(AppContext)
+  const {token, loadUserProfileData} = useContext(AppContext)
 
 
 const onSubmitHandler = async(event) => {
@@ -24,22 +24,20 @@ const onSubmitHandler = async(event) => {
   try {
 
     if(state === 'Sign Up'){
-      const {data} = await axios.post(backendUrl + '/api/user/register', {name, email, password}) //already have state variable for name, email, password linked with input fields
+      const {data} = await api.post('/api/user/register', {name, email, password}) //already have state variable for name, email, password linked with input fields
 
       if(data.success){
-        localStorage.setItem('token', data.token)
-        setToken(data.token)
+        await loadUserProfileData()
       }else{
         toast.error(data.message)
       }
 
     
     }else{
-       const {data} = await axios.post(backendUrl + '/api/user/login', { email, password}) //already have state variable for name, email, password linked with input fields
+       const {data} = await api.post('/api/user/login', { email, password}) //already have state variable for name, email, password linked with input fields
 
       if(data.success){
-        localStorage.setItem('token', data.token)
-        setToken(data.token)
+        await loadUserProfileData()
       }else{
         toast.error(data.message)
       }
@@ -47,7 +45,7 @@ const onSubmitHandler = async(event) => {
     } 
   }catch (error) {
 
-    toast.error(error.message)
+    if (!error.sessionExpired) toast.error(error.message)
     
   }
 

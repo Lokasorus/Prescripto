@@ -1,9 +1,10 @@
 import doctorModel from '../models/doctorModel.js'
 import bcrypt from 'bcrypt'
-import jwt from 'jsonwebtoken'
+import createToken from '../utils/createToken.js'
+import { clearAuthCookie, setAuthCookie } from '../utils/authCookie.js'
 import appointmentModel from '../models/appointmentModel.js'
 import { cancelActiveAppointment } from '../services/appointments.js'
-import { invalidateDoctorDirectory, listPublicDoctors } from '../services/doctorDirectory.js'
+import { listPublicDoctors } from '../services/doctorDirectory.js'
 
 const changeAvailability = async (req, res) => {
     try {
@@ -12,7 +13,6 @@ const changeAvailability = async (req, res) => {
 
         const docData = await doctorModel.findById(docId)
         await doctorModel.findByIdAndUpdate(docId, {available: !docData.available})
-        await invalidateDoctorDirectory()
         res.json({
             success:true, message: 'Availability changed'
         })
@@ -25,8 +25,7 @@ const changeAvailability = async (req, res) => {
 
 const doctorList = async (req, res) => {
     try {
-        const { doctors, cache } = await listPublicDoctors()
-        res.set('X-Directory-Cache', cache)
+        const doctors = await listPublicDoctors()
         res.json({ success: true, doctors })
     } catch (error) {
         console.log(error)
@@ -52,12 +51,11 @@ const loginDoctor = async (req, res) => {
         const isMatch = await bcrypt.compare(password, doctor.password)
 
         if(isMatch){
-            const token = jwt.sign({id: doctor._id}, process.env.JWT_SECRET)
+            const token = createToken({id: doctor._id})
 
-            res.json({
-                success:true,
-                token
-            })
+            setAuthCookie(res, 'doctor', token)
+            clearAuthCookie(res, 'admin')
+            res.json({ success: true })
         }else{
             return res.json({
                 success:false,
@@ -73,6 +71,11 @@ const loginDoctor = async (req, res) => {
 
         
     }
+}
+
+const logoutDoctor = (req, res) => {
+    clearAuthCookie(res, 'doctor')
+    res.json({ success: true })
 }
 
 // API to get the doctor appointments for doctor panel
@@ -120,7 +123,6 @@ const appointmentCancel = async (req, res) => {
         if (!await cancelActiveAppointment(appointmentId, { docId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment cancelled' })
     } catch (error) {
         console.log(error)
@@ -196,8 +198,6 @@ const updateDoctorProfile = async (req,res) =>{
         const {docId, fee, address, available} = req.body
 
         await doctorModel.findByIdAndUpdate(docId, {fee, address, available})
-        await invalidateDoctorDirectory()
-
         res.json({
             success:true,
             message:"Profile updated"
@@ -207,4 +207,4 @@ const updateDoctorProfile = async (req,res) =>{
         res.json({success:false, message:error.message})
     }
 }
-export {changeAvailability, doctorList, loginDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile}
+export {changeAvailability, doctorList, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile}
