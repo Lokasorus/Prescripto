@@ -4,20 +4,28 @@ import { useContext } from 'react'
 import { AdminContext } from '../context/AdminContext'
 import { useNavigate } from 'react-router-dom'
 import { DoctorContext } from '../context/DoctorContext'
+import axios from 'axios'
+import { toast } from 'react-toastify'
 
 const Navbar = () => {
 
-    const {aToken, setAToken} = useContext(AdminContext)
-    const {dToken, setDToken} = useContext(DoctorContext)
+    const {aToken, setAToken, backendUrl} = useContext(AdminContext)
+    const {setDToken} = useContext(DoctorContext)
 
     const navigate = useNavigate()
 
-    const logout = () => {
-        navigate('/')
-        aToken && setAToken('')
-        aToken && localStorage.removeItem('aToken')
-        dToken && setDToken('')
-        dToken && localStorage.removeItem('dToken')
+    const logout = async () => {
+        try {
+            await Promise.all([
+                axios.post(backendUrl + '/api/admin/logout'),
+                axios.post(backendUrl + '/api/doctor/logout')
+            ])
+            setAToken(false)
+            setDToken(false)
+            navigate('/')
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message)
+        }
 
     }
   return (

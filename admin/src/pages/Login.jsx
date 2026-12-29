@@ -1,5 +1,4 @@
 import React from 'react'
-import { assets } from '../assets/assets'
 import { useState } from 'react'
 import { useContext } from 'react'
 import { AdminContext } from '../context/AdminContext'
@@ -30,8 +29,8 @@ const Login = () => {
                
                 
                 if(data.success){
-                    localStorage.setItem('aToken', data.token)
-                    setAToken(data.token)
+                    setAToken(true)
+                    setDToken(false)
                    
                 }else {
                     toast.error(data.message )
@@ -41,9 +40,8 @@ const Login = () => {
                 const {data} = await axios.post(backendUrl + '/api/doctor/login', {email, password})
                
                 if(data.success){
-                    localStorage.setItem('dToken', data.token)
-                    setDToken(data.token)
-                    console.log(data.token)
+                    setDToken(true)
+                    setAToken(false)
                    
                 }else {
                     toast.error(data.message )
@@ -53,7 +51,7 @@ const Login = () => {
 
             }
         } catch (error) {
-           
+            toast.error(error.response?.data?.message || error.message)
         }
     }
 

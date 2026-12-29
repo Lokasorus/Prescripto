@@ -4,11 +4,11 @@ import { AppContext } from '../context/AppContext';
 import { assets } from '../assets/assets';
 import RelatedDoctors from '../components/RelatedDoctors';
 import { toast } from 'react-toastify';
-import axios from 'axios';
+import api from '../api/api.js'
 
 const Appointment = () => {
   const {docId} =  useParams()
-  const {doctors, currencySymbol, backendUrl, token, getDoctorsData} = useContext(AppContext)
+  const {doctors, currencySymbol, token, getDoctorsData} = useContext(AppContext)
 
   const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -130,7 +130,7 @@ const Appointment = () => {
       
       //api call to book the appointment
 
-      const { data } = await axios.post(backendUrl + '/api/user/book-appointment', {docId, slotDate, slotTime}, {headers: { token}}) // providing the body and headers for backend to take from
+      const { data } = await api.post('/api/user/book-appointment', {docId, slotDate, slotTime})
 
       if(data.success){
         toast.success(data.message)
@@ -148,7 +148,7 @@ const Appointment = () => {
     } catch (error) {
 
       console.log(error)
-      toast.error(error.response?.data?.message || error.message)
+      if (!error.sessionExpired) toast.error(error.response?.data?.message || error.message)
       if (error.response?.status === 409) {
         setSlotTime('')
         getDoctorsData()

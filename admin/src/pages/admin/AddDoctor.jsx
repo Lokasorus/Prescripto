@@ -22,7 +22,7 @@ const AddDoctor = () => {
     const [about, setAbout] = useState('')
     const [degree, setDegree] = useState('')
 
-    const {aToken, backendUrl} = useContext(AdminContext) 
+    const {backendUrl} = useContext(AdminContext)
 
     const onSubmitHandler = async (event) => {
         event.preventDefault()
@@ -52,7 +52,7 @@ const AddDoctor = () => {
             //     console.log(`${key} : ${value}`)
             // })
 
-            const {data} = await axios.post(backendUrl + '/api/admin/add-doctor', formData, {headers: { aToken }}) // we have to send the token in the headers for authentication
+            const {data} = await axios.post(backendUrl + '/api/admin/add-doctor', formData)
             //when we call the api aToken will be converted into smallercase and hence will get accesses through authadmin middleware
 
             //console log data
@@ -82,7 +82,7 @@ const AddDoctor = () => {
 
             
         } catch (error) {
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
             console.log(error)
             
         }

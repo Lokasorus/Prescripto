@@ -1,27 +1,26 @@
-import { createContext, useState } from "react";
-import axios from 'axios';
+import { createContext, useCallback, useState } from "react";
+import api from '../api/api.js'
 import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const AppContext = createContext()
 
-// eslint-disable-next-line react-refresh/only-export-components
 const AppContextProvider = (props) => {
 
     const currencySymbol = '₹'
-    const backendUrl = import.meta.env.VITE_BACKEND_URL
 
     const[doctors, setDoctors] = useState([]) //for storing doctors list data getting from getDoctors api
-    const [token, setToken] = useState(localStorage.getItem('token')?localStorage.getItem('token'):'')// if token is there in local storage then set it otherwise empty string to remove create account on refreshing the page
+    const [token, setToken] = useState(false)
 
     //state variable to store the userData
     const [userData, setUserData] = useState(false)
 
     const getDoctorsData = async () => {
         try {
-            const {data} = await axios.get(backendUrl + '/api/doctor/list')
+            const {data} = await api.get('/api/doctor/list')
             
             if(data.success){
                 setDoctors(data.doctors)
@@ -30,44 +29,53 @@ const AppContextProvider = (props) => {
             }
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            if (!error.sessionExpired) toast.error(error.message)
         }
     }
 
-    const loadUserProfileData = async () => {
+    const loadUserProfileData = useCallback(async () => {
         try {
 
-            const {data} = await axios.get(backendUrl + '/api/user/get-profile', {headers: {token}})
+            const {data} = await api.get('/api/user/get-profile')
             if(data.success){
                 setUserData(data.userData)
+                setToken(true)
             }else{
                 toast.error(data.message)
             }
             
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            if (!error.sessionExpired) toast.error(error.message)
         }
 
-    }
+    }, [])
 
     const value = {
         //whatever we add here can be accessed in any component
-        doctors, currencySymbol, getDoctorsData, token, setToken, backendUrl, userData, setUserData, loadUserProfileData
+        doctors, currencySymbol, getDoctorsData, token, setToken, userData, setUserData, loadUserProfileData
     }
 
     useEffect(()=>{
         getDoctorsData()
     },[])
 
-    useEffect(()=> {
-        if(token){
-            loadUserProfileData()
-        }else{
-            //when we logged out then token will be removed and hence userData should also be removed
+    useEffect(() => {
+        const handleSessionExpired = () => {
+            if (token) {
+                toast.error('Session expired. Please log in again.', { toastId: 'session-expired' })
+            }
+            setToken('')
             setUserData(false)
         }
-    },[token])
+
+        window.addEventListener('session-expired', handleSessionExpired)
+        return () => window.removeEventListener('session-expired', handleSessionExpired)
+    }, [token])
+
+    useEffect(() => {
+        loadUserProfileData()
+    }, [loadUserProfileData])
 
 
     return (

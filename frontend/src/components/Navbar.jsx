@@ -3,18 +3,27 @@ import { assets } from '../assets/assets'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useContext } from 'react';
 import { AppContext } from '../context/AppContext';
+import api from '../api/api.js'
+import { toast } from 'react-toastify'
 
 const Navbar = () => { // capital N bcoz component
 
 
   const navigate = useNavigate();
 
-  const {token, setToken, userData} = useContext(AppContext)
+  const {token, setToken, setUserData, userData} = useContext(AppContext)
   const [showMenu, setShowMenu] = React.useState(false); // for mobile menu toggle
 
-  const logout = () => {
-    setToken(false)
-    localStorage.removeItem('token')
+  const logout = async () => {
+    try {
+      await api.post('/api/user/logout')
+      setToken(false)
+      setUserData(false)
+    } catch (error) {
+      if (!error.sessionExpired) {
+        toast.error(error.response?.data?.message || error.message)
+      }
+    }
   }
 
   return (

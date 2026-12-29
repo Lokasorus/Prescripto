@@ -1,6 +1,6 @@
 import axios from "axios";
 
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
 const DoctorContext = createContext()
@@ -9,7 +9,7 @@ const DoctorContextProvider = (props) => {
 
     const backendUrl = import.meta.env.VITE_BACKEND_URL
 
-    const [dToken, setDToken] = useState(localStorage.getItem('dToken') ? localStorage.getItem('dToken') : '')
+    const [dToken, setDToken] = useState(false)
 
     const [appointments, setAppointments] = useState([])
 
@@ -26,7 +26,7 @@ const DoctorContextProvider = (props) => {
                 return
             }
 
-            const {data} = await axios.get(backendUrl + '/api/doctor/appointments', {headers: {dToken}})
+            const {data} = await axios.get(backendUrl + '/api/doctor/appointments')
             if(data.success){
                 setAppointments(data.appointments) // to show the latest appointment first
                 console.log(data.appointments)
@@ -37,14 +37,14 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
         }
     }
 
     const completeAppointment = async (appointmentId) => {
 
         try {
-            const {data} = await axios.post(backendUrl + '/api/doctor/complete-appointment', {appointmentId}, {headers: {dToken}})
+            const {data} = await axios.post(backendUrl + '/api/doctor/complete-appointment', {appointmentId})
             if(data.success){
                 toast.success(data.message)
                 getAppointments()
@@ -54,14 +54,14 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
              console.log(error)
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
             
         }
     }
     const cancelAppointment = async (appointmentId) => {
 
         try {
-            const {data} = await axios.post(backendUrl + '/api/doctor/cancel-appointment', {appointmentId}, {headers: {dToken}})
+            const {data} = await axios.post(backendUrl + '/api/doctor/cancel-appointment', {appointmentId})
             if(data.success){
                 toast.success(data.message)
                 getAppointments()
@@ -71,7 +71,7 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
              console.log(error)
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
             
         }
     }
@@ -79,7 +79,7 @@ const DoctorContextProvider = (props) => {
     const getDashData = async () => {
         try {
 
-            const {data} = await axios.get(backendUrl + '/api/doctor/dashboard', {headers: {dToken}})
+            const {data} = await axios.get(backendUrl + '/api/doctor/dashboard')
             if(data.success){
                 setDashData(data.dashData)
                 
@@ -92,7 +92,7 @@ const DoctorContextProvider = (props) => {
             
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
         }
     }
 
@@ -100,10 +100,9 @@ const DoctorContextProvider = (props) => {
         try {
             console.log('=== GET PROFILE DEBUG ===')
             console.log('backendUrl:', backendUrl)
-            console.log('dToken:', dToken)
             console.log('Request URL:', backendUrl + '/api/doctor/profile')
 
-            const {data} = await axios.get(backendUrl + '/api/doctor/profile', {headers: {dToken}})
+            const {data} = await axios.get(backendUrl + '/api/doctor/profile')
             
             console.log('Full response:', data)
             console.log('Success:', data.success)
@@ -121,7 +120,7 @@ const DoctorContextProvider = (props) => {
         } catch (error) {
             console.log('❌ Error occurred:', error)
             console.log('Error response:', error.response?.data)
-            toast.error(error.message)
+            if (error.response?.status !== 401) toast.error(error.message)
         }
     }
 
@@ -134,6 +133,30 @@ const DoctorContextProvider = (props) => {
         dToken, setDToken, backendUrl, appointments, getAppointments, completeAppointment, cancelAppointment, dashData, setDashData, getDashData, profileData, setProfileData, getProfileData
 
     }
+
+    useEffect(() => {
+        if (!backendUrl) return
+
+        axios.get(backendUrl + '/api/doctor/session')
+            .then(({data}) => {
+                if (data.success) setDToken(true)
+            })
+            .catch(error => {
+                if (error.response?.status !== 401) toast.error(error.message)
+            })
+    }, [backendUrl])
+
+    useEffect(() => {
+        const handleSessionExpired = () => {
+            if (dToken) {
+                setDToken(false)
+                toast.error('Session expired. Please log in again.', { toastId: 'session-expired' })
+            }
+        }
+
+        window.addEventListener('admin-session-expired', handleSessionExpired)
+        return () => window.removeEventListener('admin-session-expired', handleSessionExpired)
+    }, [dToken])
 
     return (
         <DoctorContext.Provider value ={value}>

@@ -1,14 +1,16 @@
+import Razorpay from "razorpay";
+import { isCloudinaryConfigured } from "../config/cloudinary.js";
+
 import validator from "validator";
 import { v2 as cloudinary } from "cloudinary";
 
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
+import createToken from "../utils/createToken.js";
+import { clearAuthCookie, setAuthCookie } from "../utils/authCookie.js";
 import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
 import appointmentModel from "../models/appointmentModel.js";
-import razorpay from "razorpay";
 import { cancelActiveAppointment, normalizeSlot } from '../services/appointments.js'
-import { invalidateDoctorDirectory } from '../services/doctorDirectory.js'
 
 //API to register user
 
@@ -44,9 +46,10 @@ const registerUser = async (req, res) => {
     const user = await newUser.save();
     //_id propeerty in user object by using this we will get a token
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
+    const token = createToken({ id: user._id });
 
-    res.json({ success: true, token });
+    setAuthCookie(res, 'user', token)
+    res.json({ success: true });
   } catch (error) {
     console.log(error);
     res.json({ success: false, message: error.message });
@@ -64,8 +67,9 @@ const loginUser = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (isMatch) {
-      const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
-      return res.json({ success: true, token });
+      const token = createToken({ id: user._id });
+      setAuthCookie(res, 'user', token)
+      return res.json({ success: true });
     } else {
       return res.json({ success: false, message: "Invalid Credentials" });
     }
@@ -74,6 +78,11 @@ const loginUser = async (req, res) => {
     res.json({ success: false, message: error.message });
   }
 };
+
+const logoutUser = (req, res) => {
+  clearAuthCookie(res, 'user')
+  res.json({ success: true })
+}
 
 //Get profile data api
 const getProfile = async (req, res) => {
@@ -100,6 +109,13 @@ const updateProfile = async (req, res) => {
     if (!name || !phone || !address || !dob || !gender) {
       return res.json({ success: false, message: "Data Missing" });
     }
+
+    if (imageFile && !isCloudinaryConfigured()) {
+    return res.status(503).json({
+        success: false,
+        message: "Image uploads are not configured on this server"
+    });
+}
 
     await userModel.findByIdAndUpdate(userId, {
       name,
@@ -146,7 +162,6 @@ const bookAppointment = async (req, res) => {
             userId, docId: String(docData._id), userData, docData,
             amount: docData.fee, slotTime, slotDate: slot.date, slotKey: slot.key, date: Date.now()
         })
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment booked' })
     } catch (error) {
         if (error.code === 11000 && error.keyPattern?.slotKey) {
@@ -181,7 +196,6 @@ const cancelAppointment = async (req, res) => {
         if (!await cancelActiveAppointment(appointmentId, { userId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
-        await invalidateDoctorDirectory()
         res.json({ success: true, message: 'Appointment cancelled' })
     } catch (error) {
         console.log(error)
@@ -189,99 +203,134 @@ const cancelAppointment = async (req, res) => {
     }
 }
 
-const razorpayInstance = new razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
-//API to make the payment of appointment using razorpay
 
-const paymentRazorpay = async (req, res) => {
-  try {
-    const { appointmentId } = req.body;
-    const appointmentData = await appointmentModel.findById(appointmentId);
+// Lazily initialize Razorpay when payment functionality is requested
 
-    if (!appointmentData || appointmentData.cancelled) {
-      return res.json({
-        success: false,
-        message: "Appointment cancelled or not found",
-      });
+let razorpayInstance = null
+
+const getRazorpayInstance = () => {
+    const keyId = process.env.RAZORPAY_KEY_ID?.trim()
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim()
+
+    if (!keyId || !keySecret) {
+        return null
     }
 
-    // Creating options for razorpay payment
+    if (!razorpayInstance) {
+        razorpayInstance = new Razorpay({
+            key_id: keyId,
+            key_secret: keySecret
+        })
+    }
 
-    const options = {
-      amount: appointmentData.amount * 100,
-      currency: process.env.CURRENCY,
-      receipt: appointmentId,
-    };
+    return razorpayInstance
+}
 
-    // creating an order through razorpay
+// Create Razorpay payment order
 
-    const order = await razorpayInstance.orders.create(options);
+const paymentRazorpay = async (req, res) => {
+    try {
+        const razorpayClient = getRazorpayInstance()
 
-    res.json({
-      success: true,
-      order,
-    });
-  } catch (error) {
-    console.log(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
+        if (!razorpayClient) {
+            return res.status(503).json({
+                success: false,
+                message: "Online payments are not configured on this server"
+            })
+        }
 
-//api to verify the razorpay payment
+        const { appointmentId } = req.body
+
+        const appointmentData = await appointmentModel.findById(appointmentId)
+
+        if (!appointmentData || appointmentData.cancelled) {
+            return res.json({
+                success: false,
+                message: "Appointment cancelled or not found"
+            })
+        }
+
+        const options = {
+            amount: appointmentData.amount * 100,
+            currency: process.env.CURRENCY || "INR",
+            receipt: appointmentId
+        }
+
+        const order = await razorpayClient.orders.create(options)
+
+        res.json({
+            success: true,
+            order
+        })
+
+    } catch (error) {
+        console.log(error)
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
+    }
+}
+
+// Verify Razorpay payment
 
 const verifyRazorpay = async (req, res) => {
-
     try {
+        const razorpayClient = getRazorpayInstance()
 
-        //getting the razorpay order id from request that we get when we successfully completed the razorpay payment and also console log it using handler function
+        if (!razorpayClient) {
+            return res.status(503).json({
+                success: false,
+                message: "Online payments are not configured on this server"
+            })
+        }
 
-        const {razorpay_order_id} = req.body
-        
+        const { razorpay_order_id } = req.body
+
         if (!razorpay_order_id) {
             return res.json({
                 success: false,
                 message: "Order ID is required"
             })
         }
-        
-        const orderInfo = await razorpayInstance.orders.fetch(razorpay_order_id)
 
-       
+        const orderInfo = await razorpayClient.orders.fetch(
+            razorpay_order_id
+        )
 
-        if(orderInfo.status === 'paid'){
-            await appointmentModel.findByIdAndUpdate(orderInfo.receipt, {payment:true})
-            res.json({
-                success:true,
-                message:"Payment Successful"
-            })
-        }else{
-            res.json({
-                success:false,
-                message:"Payment Failed"
+        if (orderInfo.status === 'paid') {
+            await appointmentModel.findByIdAndUpdate(
+                orderInfo.receipt,
+                { payment: true }
+            )
+
+            return res.json({
+                success: true,
+                message: "Payment Successful"
             })
         }
 
-        
-    } catch (error) {
-        console.log(error);
-    res.json({
-      success: false,
-      message: error.message,
-    });
+        return res.json({
+            success: false,
+            message: "Payment Failed"
+        })
 
-        
-        
+    } catch (error) {
+        console.log(error)
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        })
     }
 }
+
 
 export {
   registerUser,
   loginUser,
+  logoutUser,
   getProfile,
   updateProfile,
   bookAppointment,
