@@ -19,4 +19,8 @@ The development server uses port `5174` by default. Set `VITE_BACKEND_URL` in `.
 - `npm run build` — build the application for production.
 - `npm run lint` — run ESLint.
 
-See the [repository setup guide](../Readme.md) for running all three applications and configuring the backend.
+This application does not currently define an automated UI-test command. The
+backend tests do not test React components or browser workflows.
+
+See the [repository setup guide](../Readme.md) for running all three
+applications and configuring the backend.

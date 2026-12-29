@@ -105,7 +105,7 @@ The admin and doctor interfaces are part of the same `admin/` React application.
 
 ### 5. Verify the backend
 
-Check the API health route:
+Check the API's basic root response. This is not a liveness or readiness probe:
 
 ```bash
 curl http://localhost:4000/
@@ -155,6 +155,15 @@ Deploy the patient and admin/doctor portals separately. Set each portal's
 `VITE_BACKEND_URL` to the deployed backend URL. Cloudinary and Razorpay
 credentials remain optional unless those features are enabled.
 
+The Blueprint currently selects Render's Free plan. Render Free services can
+spin down when idle and are not intended for production; select an appropriate
+paid plan before a public launch. The Blueprint does not declare
+`COOKIE_SAME_SITE`: for separately hosted sites, set it manually to `none` in
+the Render environment and use HTTPS (production sets the Secure cookie
+attribute). For same-site custom domains, verify the cookie policy in a browser.
+Cloudinary and Razorpay variables are also not declared by the Blueprint; add
+them in the Render dashboard only when enabling those integrations.
+
 ## Useful commands
 
 Run each command from its application directory.
@@ -163,6 +172,10 @@ Run each command from its application directory.
 |---|---|---|
 | Backend | `npm run server` | Start the API server |
 | Backend | `npm start` | Start the API server |
+| Backend | `npm test` | Run all backend unit and integration tests |
+| Backend | `npm run test:unit` | Run backend unit tests |
+| Backend | `npm run test:integration` | Run backend integration tests |
+| Backend | `npm run test:watch` | Run backend tests in watch mode |
 | Frontend | `npm run dev` | Start the patient portal development server |
 | Frontend | `npm run build` | Build the patient portal |
 | Frontend | `npm run lint` | Run ESLint |
@@ -184,3 +197,4 @@ Run each command from its application directory.
 - Commit each application's `package-lock.json`; use `npm ci` to install the locked dependencies.
 - The backend, patient portal and admin/doctor portal are separate applications in one repository. Run and test each application affected by a change.
 - Before submitting a contribution, review the Git diff, run relevant build and lint commands, and document the tests performed.
+- See [testing-strategy.md](./testing-strategy.md) for current test coverage and planned frontend/E2E testing. See [FUTURE_WORK.md](./FUTURE_WORK.md) for known release blockers and follow-up work.

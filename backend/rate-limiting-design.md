@@ -166,11 +166,14 @@ Disabling actions during the cooldown is not implemented.
 - Rate limiting does not replace JWT authentication, ownership checks, payment verification, validation, upload size/type limits, or database uniqueness constraints.
 - Keep upload size/type validation as a separate protection; the upload limiter only limits frequency.
 
-## 9. Testing checklist (Stage 5 detail later)
+## 9. Remaining rate-limit test checklist
 
-- Under limit returns normal response; over limit returns 429.
-- Separate IPs and separate authenticated users have separate buckets.
-- Current auth attempts are limited per IP.
+- The backend has an automated test suite, but it does not currently verify
+  rate-limit thresholds or window behavior. Add focused tests so under-limit
+  requests remain normal and over-limit requests return 429.
+- Verify separate client IPs and authenticated identities receive the
+  intended buckets after the deployment proxy behavior is known.
+- Verify current auth attempts are limited per IP.
 - If an account-based auth sub-limit is implemented later, test that attempts for the same account from different IPs share the intended bucket and invalid/missing emails do not collapse into a blank-account bucket.
 - Unauthenticated upload is rejected before Multer runs.
 - Authenticated upload is limited before Multer.
@@ -193,9 +196,10 @@ Add complexity only when a concrete abuse case or production observation require
 
 ## 11. Original proposed implementation order
 
-This is the proposal's historical sequence, not a list of remaining implementation
-tasks. Proxy trust still requires deployment-specific verification, and the
-repository currently has no automated backend tests.
+This is the proposal's historical sequence, not a list of remaining
+implementation tasks. The repository has backend tests, but no dedicated
+rate-limit threshold tests. Proxy trust still requires deployment-specific
+verification.
 
 1. Confirm proxy trust / `req.ip` behavior in deployment.
 2. Move authenticated identity to `req.auth` and update affected controllers.

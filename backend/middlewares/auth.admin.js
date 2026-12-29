@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken'
-import { authCookieNames } from '../utils/authCookie.js'
+import { authCookieNames, authRoles } from '../utils/authCookie.js'
 
 //admin authentication middleware
 
@@ -17,7 +17,7 @@ const authAdmin = async (req, res, next) => {
 
         // to verify first we have to decode
         const token_decode = jwt.verify(token, process.env.JWT_SECRET)
-        if(token_decode.role !== 'admin'){
+        if(token_decode.role !== authRoles.admin){
             return res.status(401).json({
                 success: false,
                 message: 'Not authorized. Please log in again.'

@@ -51,7 +51,7 @@ const loginDoctor = async (req, res) => {
         const isMatch = await bcrypt.compare(password, doctor.password)
 
         if(isMatch){
-            const token = createToken({id: doctor._id})
+            const token = createToken({id: doctor._id, role: 'doctor'})
 
             setAuthCookie(res, 'doctor', token)
             clearAuthCookie(res, 'admin')

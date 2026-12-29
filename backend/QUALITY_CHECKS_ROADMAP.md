@@ -5,8 +5,8 @@ This is a proposal for backend quality work to add when needed. It describes **f
 ## Current baseline
 
 - The API starts only after MongoDB and Cloudinary initialization in `server.js`. The root `GET /` route returns `API WORKING`; it is not a dependency health or readiness check.
-- There are no dedicated liveness/readiness endpoints, structured request logs, metrics, alert integrations, or backend automated tests.
-- `npm test` runs Node's built-in test runner, but the repository currently contains no backend test files, so it exits successfully after discovering zero tests.
+- There are no dedicated liveness/readiness endpoints, structured request logs, metrics, or alert integrations.
+- The backend has 29 automated tests across unit and integration suites, using Node's built-in test runner, Supertest, and an isolated `mongodb-memory-server` database. The test-only Express app mounts the production routers but duplicates some server middleware setup; importing or starting the production server is not covered.
 - The API has in-memory fixed-window rate limiters. Limits are per process and reset on restart; there is no Redis-backed shared store or Redis cache. The public doctor directory still loads doctors and upcoming appointments from MongoDB and calculates `slots_booked` for the response.
 - Before public deployment, verify that Express `req.ip` identifies the real client behind the deployment proxy. If multiple backend instances are used, choose and test shared rate-limit storage.
 
@@ -40,48 +40,38 @@ Start with a small set of useful signals:
 
 Create alerts only for actionable conditions, such as sustained elevated 5xx responses, readiness failures, abnormal latency, repeated database disconnections, or payment-provider outages. Use the deployment platform's existing metrics/logging first; introduce a metrics or logging package only if those facilities do not meet the need.
 
-## Test plan
+## Remaining test and quality work
 
-The backend currently has no test suite. A practical first version can use Node's built-in `node:test` for unit tests and add an HTTP test helper such as Supertest when route-level integration tests are introduced.
+The existing suite covers authentication cookies/JWTs and role middleware,
+patient registration/login, protected routes, CORS/root response, appointment
+normalization, booking concurrency, ownership/cancellation, and payment
+ownership. It does not cover every controller or deployment behavior. Keep the
+full test inventory and phased test recommendations in
+[testing-strategy.md](../testing-strategy.md).
 
-### Unit tests
+Priority gaps:
 
-- `utils/createToken.js`: signing, configured/default expiry, and invalid or missing secret behavior.
-- `utils/authCookie.js`: role cookie names, `HttpOnly`, `Secure`, `SameSite`, `Path`, and matching logout clear options.
-- Auth middleware: missing, malformed, expired, wrong-role, and valid cookies; ensure legacy auth headers do not authenticate.
-- Appointment helpers in `services/appointments.js`: accepted/rejected slot formats, timezone/date normalization, and cancellation eligibility.
-- Any request validators or error-mapping helpers added later.
+- Extract a shared Express app/configuration seam so tests exercise the same
+  middleware setup as production, and add a focused startup/configuration
+  test.
+- Add threshold/window tests for the rate limiters, including `429` and
+  `Retry-After`; proxy/client-IP behavior must be verified against the actual
+  deployment before setting `trust proxy`.
+- Add focused tests for provider-backed payment and upload success/failure
+  paths without calling live services.
+- Add frontend component tests and a small browser smoke test for sign-in,
+  session restoration, and cookie behavior.
+- Run backend tests, both frontend lint/builds, and later browser checks in CI.
 
-### API integration tests
-
-Use an isolated test database and deterministic environment variables. Do not call production MongoDB, Cloudinary, Razorpay, or real notification services.
-
-- Patient registration: input validation, password hashing, account creation, and cookie issuance without returning a JWT in JSON.
-- Patient login/logout: correct and incorrect credentials, cookie clear behavior, and profile restore from a valid cookie.
-- Admin and doctor login: role-specific cookies, role separation, authorization failures, and logout.
-- Protected routes: missing/invalid/expired cookies return `401`; valid sessions can only access the authenticated account's data.
-- CORS and origin policy: configured web origins work with credentials; unapproved origins are rejected.
-- Upload and payment routes: validation and provider failure responses using mocks.
-
-### Database and concurrency tests
-
-Run these against a disposable MongoDB test database so indexes and concurrent writes behave realistically:
-
-- Two simultaneous booking requests for the same doctor/time produce exactly one reservation and one conflict.
-- Cancelling an appointment releases its slot for a later booking; repeated cancellation does not alter another reservation.
-- Doctor-list responses contain the expected booked slots, and changes made by booking/cancellation appear on the next uncached read.
-- Dashboard counts and appointment ownership filters return only the expected records.
-
-### Rate-limit tests
-
-Test the exact threshold and window behavior, `429` response and `Retry-After`, IPv4/IPv6 client keying, and multi-instance behavior if a shared store is used. Redis must be explicitly connected and its outage policy tested before it is selected as the store. A local in-memory limiter is not a shared limit across multiple server instances.
+The current backend tests use a test-only app and call
+`prepareAppointmentStorage()` on the isolated database. They do not prove that
+production startup installs the appointment index.
 
 ## Suggested order
 
-1. Establish the baseline with backend syntax checks and the frontend/admin builds.
-2. Add liveness/readiness and standardized error handling.
-3. Add unit tests for auth and appointment helpers.
-4. Add isolated API integration tests for login, cookies, and protected routes.
-5. Add concurrency tests for appointment uniqueness.
-6. Connect deployment logs/metrics and alert on a small set of actionable conditions.
-7. Before public deployment, decide where rate limiting belongs and verify the chosen implementation under single- and multi-instance operation.
+1. Resolve the appointment migration/index rollout and other pre-release blockers in [FUTURE_WORK.md](../FUTURE_WORK.md).
+2. Share production and test Express configuration, then add coverage for the actual bootstrap path.
+3. Add only the targeted rate-limit, provider-boundary, and session-restoration tests that cover current gaps.
+4. Add liveness/readiness and consistent error handling if required by the deployment.
+5. Add CI for backend tests and frontend/admin lint/build; add browser E2E only for critical user journeys.
+6. Use deployment logs/metrics first and add alerts for actionable conditions.
