@@ -1,5 +1,12 @@
 Prescripto - iam mentioning the setup procedure etc, for details about code that what does a cod do how we are implementing certain functions, refer to the code file itself there i have written various comments which you can refer to get the idea
 
+> **Historical development notes — not the current setup or deployment guide.**
+> These notes record an earlier implementation sequence and include obsolete
+> deployment details. Use [Readme.md](Readme.md) for current setup/deployment
+> instructions, [AUTHENTICATION_FLOW.md](AUTHENTICATION_FLOW.md) for the current
+> intended authentication flow, and [testing-strategy.md](testing-strategy.md)
+> for the current test inventory.
+
 
 
 1) IN INTEGRATED TERMINAL npm create vite@latest - add project name and framework and created frontend folder
@@ -1589,33 +1596,14 @@ when updating the available from doctor panel lets update it ino the home page t
 
 
 
-===============PROJECT COMPLETED====================
+===============PROJECT COMPLETED (HISTORICAL NOTE)====================
 
 ====DEPLOYMENT=====
 
-open account on render
-
-push your project to GitHub repo
-
-for backend use web services on dashboard
-
-backend url = https://prescripto-backend2-5u2g.onrender.com
-
-provide this link in place of backend url everywhere in frontend
-
-as nodemon could not be deployed into production so change nodemon to node in package and make start command as npm start
-
-
-
-use render static site for frontend
-
-frontend url = https://prescripto-x9ec.onrender.com
-
-//now deploying admin panel
-
-
-
-admin url = https://prescripto-backend2-5u2g.onrender.com
+The deployment instructions and host URLs recorded in this historical note
+are obsolete and are intentionally not reproduced here. For the current
+Render/Vercel setup, required environment variables, cookie configuration,
+and deployment limitations, use [Readme.md](Readme.md).
 
 
 

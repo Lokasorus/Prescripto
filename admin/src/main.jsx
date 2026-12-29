@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import axios from 'axios'
+import { toast } from 'react-toastify'
 import './index.css'
 import App from './App.jsx'
 import { BrowserRouter } from 'react-router-dom'
@@ -14,6 +15,13 @@ axios.defaults.withCredentials = true
 axios.interceptors.response.use(
   response => response,
   error => {
+    if (error.response?.status === 429) {
+      toast.error(
+        error.response.data?.message || 'Too many requests. Please try again later.',
+        { toastId: 'rate-limited' }
+      )
+    }
+
     if (error.response?.status === 401) {
       window.dispatchEvent(new Event('admin-session-expired'))
     }

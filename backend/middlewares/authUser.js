@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken'
-import { authCookieNames } from '../utils/authCookie.js'
+import { authCookieNames, authRoles } from '../utils/authCookie.js'
 
 //user authentication middleware
 
@@ -17,13 +17,14 @@ const authUser = async (req, res, next) => {
 
         // to verify first we have to decode
         const token_decode = jwt.verify(token, process.env.JWT_SECRET)
-        //decode token = emailid+password
-
-        // Ensure req.body exists (for GET requests it might be undefined)
-        if (!req.body) {
-            req.body = {}
+        if (token_decode.role !== authRoles.user || !token_decode.id) {
+            return res.status(401).json({
+                success: false,
+                message: 'Not authorized. Please log in again.'
+            })
         }
-        req.body.userId = token_decode.id
+
+        req.auth = { userId: token_decode.id }
 
         next() // transferred control to next function i.e all-doctors or add doctors
 

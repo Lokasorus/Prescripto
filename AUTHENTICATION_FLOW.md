@@ -8,7 +8,7 @@ This guide describes the current authentication flow in Prescripto: patient sign
 - **Cookie** is how the browser stores and transports that credential. The JWT is in the browser's cookie jar, not MongoDB, `localStorage`, JavaScript state, or the login response JSON.
 - **React auth state** is only an in-memory boolean plus fetched profile data. It is not the JWT and cannot be used to authenticate an API call by itself.
 
-JWTs are signed, not encrypted. A JWT payload can be decoded by anyone who obtains the token, so it must not contain passwords or other secrets. The admin JWT now contains only `{ role: 'admin' }`; patient and doctor JWTs contain their database ID.
+JWTs are signed, not encrypted. A JWT payload can be decoded by anyone who obtains the token, so it must not contain passwords or other secrets. Each JWT includes a role claim so the matching middleware can reject a token issued for a different kind of account. Patient and doctor tokens also include their database ID; the admin token has no database ID.
 
 There is no server-side session row for these logins: each protected request proves possession of a valid signed JWT, and handlers query MongoDB as needed. Clearing a cookie logs out that browser, but does not revoke a JWT that was separately copied; that token remains usable until it expires.
 
@@ -53,12 +53,21 @@ The public doctor-list request can work without a session. Protected patient fea
 
 On startup, [admin/src/context/AdminContext.jsx](admin/src/context/AdminContext.jsx) calls `GET /api/admin/session`; [admin/src/context/DoctorContext.jsx](admin/src/context/DoctorContext.jsx) calls `GET /api/doctor/session`. Each endpoint runs its role's auth middleware. A successful response sets the corresponding in-memory flag; a `401` leaves that role logged out. The contexts do not read a JWT from storage.
 
+**Known current limitation:** both contexts are mounted together and the admin
+Axios interceptor sends every `401` through one shared
+`admin-session-expired` event. Both contexts listen for that event. Since one
+role's session probe normally returns `401` for the other role, response timing
+can cause that expected `401` to clear an already-restored session for the
+other role. Role-specific session-expiry handling is tracked in
+[FUTURE_WORK.md](FUTURE_WORK.md); the behavior above describes the intended
+flow, not a guarantee that session restoration is race-free today.
+
 ## 2. Patient signup
 
 1. [frontend/src/pages/Login.jsx](frontend/src/pages/Login.jsx) collects the name, email, and password and sends `POST /api/user/register` through `api.js`.
-2. [backend/routes/userRoute.js](backend/routes/userRoute.js) applies the shared `limitAuth` rate limit and calls `registerUser` in [backend/controllers/userController.js](backend/controllers/userController.js).
+2. [backend/server.js](backend/server.js) applies the global API IP limit. [backend/routes/userRoute.js](backend/routes/userRoute.js) then applies the shared IP-based `authLimiter` to registration and calls `registerUser` in [backend/controllers/userController.js](backend/controllers/userController.js).
 3. `registerUser` checks required fields, validates the email, and enforces a minimum password length. It hashes the password with `bcrypt` before saving the patient using [backend/models/userModel.js](backend/models/userModel.js). The plaintext password is not stored in MongoDB.
-4. After the database save succeeds, the controller creates a JWT containing the new user's ID with [backend/utils/createToken.js](backend/utils/createToken.js).
+4. After the database save succeeds, the controller creates a JWT containing the new user's ID and `role: 'user'` with [backend/utils/createToken.js](backend/utils/createToken.js).
 5. The controller passes that JWT to `setAuthCookie(res, 'user', token)` from [backend/utils/authCookie.js](backend/utils/authCookie.js). Express responds with a `Set-Cookie` header and a JSON body containing only `{ success: true }`.
 6. The browser stores the cookie in its cookie jar. `Login.jsx` then calls `loadUserProfileData()`. When the protected profile request succeeds, the context updates React state and the login page navigates to the home page.
 
@@ -67,9 +76,9 @@ Signup creates the account **and signs the user in**; there is no second login r
 ## 3. Patient login
 
 1. [frontend/src/pages/Login.jsx](frontend/src/pages/Login.jsx) sends `POST /api/user/login` with the email and password.
-2. [backend/routes/userRoute.js](backend/routes/userRoute.js) applies `limitAuth` and calls `loginUser`.
+2. [backend/server.js](backend/server.js) applies the global API IP limit. [backend/routes/userRoute.js](backend/routes/userRoute.js) then applies the shared IP-based `authLimiter` and calls `loginUser`.
 3. `loginUser` loads the account from MongoDB and uses `bcrypt.compare` to compare the submitted password with the stored hash.
-4. On a match, it creates a signed JWT with the user's database ID and sets the `user_session` cookie. It does not return the JWT in JSON.
+4. On a match, it creates a signed JWT with the user's database ID and `role: 'user'`, then sets the `user_session` cookie. It does not return the JWT in JSON.
 5. The same profile-loading request described above verifies the session from the browser cookie and updates the UI.
 
 An invalid email/password response does not set a new session cookie.
@@ -88,11 +97,11 @@ The header describes the signing algorithm, the payload contains claims, and the
 
 | Session | Payload |
 | --- | --- |
-| Patient | `{ id: <patient MongoDB ID> }` |
-| Doctor | `{ id: <doctor MongoDB ID> }` |
+| Patient | `{ id: <patient MongoDB ID>, role: 'user' }` |
+| Doctor | `{ id: <doctor MongoDB ID>, role: 'doctor' }` |
 | Admin | `{ role: 'admin' }` |
 
-The admin login first compares the submitted credentials with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in [backend/controllers/adminController.js](backend/controllers/adminController.js). The password itself is **not** put into the JWT. [backend/middlewares/auth.admin.js](backend/middlewares/auth.admin.js) verifies the token and checks its `role` claim.
+The admin login first compares the submitted credentials with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in [backend/controllers/adminController.js](backend/controllers/adminController.js). The password itself is **not** put into the JWT. All three role middlewares verify the token; patient and doctor middleware also check the expected `role` and require an `id`, while [backend/middlewares/auth.admin.js](backend/middlewares/auth.admin.js) checks `role: 'admin'`.
 
 ## 5. Cookie settings and how the browser sends them
 
@@ -127,13 +136,19 @@ The request path is:
 
 1. Axios sends the request with credentials enabled. The browser attaches `user_session` automatically when cookie rules allow it.
 2. [backend/server.js](backend/server.js) has already run `cookie-parser`, so the middleware can read `req.cookies.user_session`.
-3. [backend/routes/userRoute.js](backend/routes/userRoute.js) declares the booking route as `authUser` followed by the booking limiter and `bookAppointment`.
+3. [backend/server.js](backend/server.js) applies the global API IP limit. [backend/routes/userRoute.js](backend/routes/userRoute.js) declares the booking route as `authUser`, then `authenticatedApiLimiter`, then `bookAppointment`.
 4. [backend/middlewares/authUser.js](backend/middlewares/authUser.js) reads only the patient cookie. It calls `jwt.verify(token, JWT_SECRET)`. This checks the signature and the JWT's expiry; decoding alone would not prove authenticity.
-5. If the token is missing, invalid, or expired, the middleware stops the request with HTTP `401`. Otherwise it puts the verified user ID into `req.body.userId` and calls `next()`.
-6. [backend/controllers/userController.js](backend/controllers/userController.js) uses that server-injected ID when it reads or changes patient-owned records. The request body cannot choose the authenticated patient ID.
+5. If the token is missing, invalid, expired, missing its patient role claim, or has a different role, the middleware stops the request with HTTP `401`. Otherwise it puts the verified user ID in `req.auth.userId` and calls `next()`.
+6. [backend/middlewares/rateLimiters.js](backend/middlewares/rateLimiters.js) keys the authenticated API limit using that verified identity. [backend/controllers/userController.js](backend/controllers/userController.js) also reads the identity from `req.auth`, so the request body cannot choose the authenticated patient ID.
 7. The controller returns its JSON response. The frontend updates page state from that result.
 
-The doctor flow follows the same pattern with `authDoctor`, `doctor_session`, and a server-injected `req.body.docId`. Admin routes use `authAdmin` and `admin_session`; the admin middleware checks the verified admin role.
+The doctor flow follows the same pattern with `authDoctor`, `doctor_session`, `role: 'doctor'`, and `req.auth.docId`. Admin routes use `authAdmin` and `admin_session`; the admin middleware checks `role: 'admin'` before the authenticated limiter runs.
+
+### Role-claim compatibility
+
+Before role claims were added, patient and doctor JWTs contained only `{ id }`, so their middleware verified the signature and expiry but did not check which kind of account the token represented. New patient and doctor logins now issue `{ id, role }`, and the corresponding middleware requires the matching role. This prevents a valid token from one role from being accepted by another role's middleware, even if it is presented in the wrong cookie.
+
+Existing patient and doctor cookies contain role-less JWTs. They will receive `401` on protected requests after this change and must sign in again to receive a token with the new claim. Cookie names, login credentials, response JSON, admin token behavior, and the browser's cookie-based transport do not otherwise change.
 
 Examples of protected routes are in:
 
@@ -153,7 +168,8 @@ Patient signup/login, admin login, and doctor login return success data, not a J
 
 - Patient logout calls `POST /api/user/logout`. `logoutUser` clears `user_session` using the same cookie path/options. The frontend then clears the in-memory session flag and profile data.
 - Admin/doctor logout calls both role logout endpoints. Each controller clears its role cookie. [admin/src/components/Navbar.jsx](admin/src/components/Navbar.jsx) clears the in-memory role flags after the server responds.
-- When a protected request returns `401`, the patient Axios interceptor dispatches `session-expired`; the admin Axios interceptor dispatches `admin-session-expired`. The relevant context clears its in-memory auth flag and displays a session-expired message when the user had been signed in.
+- When a protected request returns `401`, the patient Axios interceptor dispatches `session-expired`; the admin Axios interceptor dispatches `admin-session-expired`. The patient context handles its own event. Both admin and doctor contexts currently handle the shared admin event, so an expected 401 from the inactive role can clear the other role's state; see the known limitation above and [FUTURE_WORK.md](FUTURE_WORK.md).
+- When an API request returns `429`, the patient and admin/doctor Axios interceptors display the rate-limit message. Local error handlers do not show a duplicate toast for that response.
 - The JWT itself expires based on `JWT_EXPIRES_IN` (seven days by default). A cookie may still exist after JWT expiry, but `jwt.verify` rejects it; the user must log in again.
 
 The logout endpoints clear cookies in the browser; JWTs are not kept in a server-side revocation list in this implementation.

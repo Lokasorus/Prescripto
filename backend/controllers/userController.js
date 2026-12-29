@@ -10,7 +10,12 @@ import { clearAuthCookie, setAuthCookie } from "../utils/authCookie.js";
 import userModel from "../models/userModel.js";
 import doctorModel from "../models/doctorModel.js";
 import appointmentModel from "../models/appointmentModel.js";
-import { cancelActiveAppointment, normalizeSlot } from '../services/appointments.js'
+import {
+  cancelActiveAppointment,
+  findOwnedAppointment,
+  markAppointmentPaidForOwner,
+  normalizeSlot
+} from '../services/appointments.js'
 
 //API to register user
 
@@ -46,7 +51,7 @@ const registerUser = async (req, res) => {
     const user = await newUser.save();
     //_id propeerty in user object by using this we will get a token
 
-    const token = createToken({ id: user._id });
+    const token = createToken({ id: user._id, role: 'user' });
 
     setAuthCookie(res, 'user', token)
     res.json({ success: true });
@@ -67,7 +72,7 @@ const loginUser = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (isMatch) {
-      const token = createToken({ id: user._id });
+      const token = createToken({ id: user._id, role: 'user' });
       setAuthCookie(res, 'user', token)
       return res.json({ success: true });
     } else {
@@ -90,7 +95,7 @@ const getProfile = async (req, res) => {
     //getting the userid using the authentication
     //user will send the token and by using that we will get the user id
     //now to change the header into the user id we will create a middleware authUser
-    const { userId } = req.body;
+    const { userId } = req.auth;
     const userData = await userModel.findById(userId).select("-password");
 
     res.json({ success: true, userData });
@@ -103,7 +108,8 @@ const getProfile = async (req, res) => {
 ///api to update user profile
 const updateProfile = async (req, res) => {
   try {
-    const { userId, name, phone, address, dob, gender } = req.body;
+    const { userId } = req.auth;
+    const { name, phone, address, dob, gender } = req.body;
     const imageFile = req.file;
 
     if (!name || !phone || !address || !dob || !gender) {
@@ -145,7 +151,8 @@ const updateProfile = async (req, res) => {
 
 const bookAppointment = async (req, res) => {
     try {
-        const { userId, docId, slotDate, slotTime } = req.body
+        const { userId } = req.auth
+        const { docId, slotDate, slotTime } = req.body
         const slot = normalizeSlot(slotDate, slotTime)
         if (!slot || !/:(00|30)$/.test(slot.time)) {
             return res.status(400).json({ success: false, message: 'Choose a valid half-hour appointment slot' })
@@ -160,7 +167,7 @@ const bookAppointment = async (req, res) => {
 
         await appointmentModel.create({
             userId, docId: String(docData._id), userData, docData,
-            amount: docData.fee, slotTime, slotDate: slot.date, slotKey: slot.key, date: Date.now()
+            amount: docData.fee, slotTime: slot.time, slotDate: slot.date, slotKey: slot.key, date: Date.now()
         })
         res.json({ success: true, message: 'Appointment booked' })
     } catch (error) {
@@ -176,7 +183,7 @@ const bookAppointment = async (req, res) => {
 
 const listAppointment = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const { userId } = req.auth;
     const appointments = await appointmentModel.find({ userId }); // finding the appointment with the userId
 
     res.json({
@@ -192,7 +199,8 @@ const listAppointment = async (req, res) => {
 
 const cancelAppointment = async (req, res) => {
     try {
-        const { userId, appointmentId } = req.body
+        const { userId } = req.auth
+        const { appointmentId } = req.body
         if (!await cancelActiveAppointment(appointmentId, { userId })) {
             return res.status(409).json({ success: false, message: 'Appointment cannot be cancelled' })
         }
@@ -230,23 +238,23 @@ const getRazorpayInstance = () => {
 
 const paymentRazorpay = async (req, res) => {
     try {
+        const { userId } = req.auth
+        const { appointmentId } = req.body
+        const appointmentData = await findOwnedAppointment(appointmentId, { userId })
+
+        if (!appointmentData || appointmentData.cancelled) {
+            return res.json({
+                success: false,
+                message: "Appointment cancelled or not found"
+            })
+        }
+
         const razorpayClient = getRazorpayInstance()
 
         if (!razorpayClient) {
             return res.status(503).json({
                 success: false,
                 message: "Online payments are not configured on this server"
-            })
-        }
-
-        const { appointmentId } = req.body
-
-        const appointmentData = await appointmentModel.findById(appointmentId)
-
-        if (!appointmentData || appointmentData.cancelled) {
-            return res.json({
-                success: false,
-                message: "Appointment cancelled or not found"
             })
         }
 
@@ -300,10 +308,16 @@ const verifyRazorpay = async (req, res) => {
         )
 
         if (orderInfo.status === 'paid') {
-            await appointmentModel.findByIdAndUpdate(
+            const appointment = await markAppointmentPaidForOwner(
                 orderInfo.receipt,
-                { payment: true }
+                req.auth.userId
             )
+            if (!appointment) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Appointment cancelled or not found"
+                })
+            }
 
             return res.json({
                 success: true,

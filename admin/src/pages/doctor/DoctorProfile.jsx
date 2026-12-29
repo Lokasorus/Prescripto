@@ -32,7 +32,7 @@ const DoctorProfile = () => {
             
         } catch (error) {
 
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
             console.log(error)
             
         }

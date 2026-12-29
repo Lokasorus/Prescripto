@@ -31,7 +31,7 @@ const AdminContextProvider = (props) => {
             }
             
         } catch (error) {
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -45,7 +45,7 @@ const AdminContextProvider = (props) => {
                 getAllDoctors() // to refresh the doctors list after changing availability
             }
         } catch (error) {
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -62,7 +62,7 @@ const AdminContextProvider = (props) => {
             }
             
         } catch (error) {
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -80,7 +80,7 @@ const AdminContextProvider = (props) => {
             }
             
         } catch (error) {
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
             
         }
     }
@@ -98,7 +98,7 @@ const AdminContextProvider = (props) => {
 
             
         } catch (error) {
-            if (error.response?.status !== 401) toast.error(error.message)
+            if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
         }
     }
 
@@ -116,7 +116,7 @@ const AdminContextProvider = (props) => {
                 if (data.success) setAToken(true)
             })
             .catch(error => {
-                if (error.response?.status !== 401) toast.error(error.message)
+                if (error.response?.status !== 401 && error.response?.status !== 429) toast.error(error.message)
             })
     }, [backendUrl])
 

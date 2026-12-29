@@ -39,7 +39,7 @@ const MyAppointments = () => {
     } catch (error) {
 
       console.log(error)
-      if (!error.sessionExpired) toast.error(error.message)
+      if (!error.sessionExpired && error.response?.status !== 429) toast.error(error.message)
 
     }
   }
@@ -62,7 +62,7 @@ const MyAppointments = () => {
     } catch (error) {
 
       console.log(error)
-      if (!error.sessionExpired) toast.error(error.message)
+      if (!error.sessionExpired && error.response?.status !== 429) toast.error(error.message)
       
     }
   }
@@ -96,7 +96,7 @@ const MyAppointments = () => {
           
         } catch (error) {
           console.log(error)
-          if (!error.sessionExpired) toast.error(error.message)
+          if (!error.sessionExpired && error.response?.status !== 429) toast.error(error.message)
         }
 
 
@@ -123,7 +123,7 @@ const MyAppointments = () => {
     } catch (error) {
         console.error(error)
 
-        if (!error.sessionExpired) {
+        if (!error.sessionExpired && error.response?.status !== 429) {
             toast.error(
                 error.response?.data?.message ||
                 error.message ||

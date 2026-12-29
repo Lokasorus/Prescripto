@@ -27,7 +27,7 @@ The patient portal and admin/doctor portal are separate React applications. Both
 
 Cloudinary and Razorpay accounts are only needed when testing image-upload and online-payment features. They are not required to start the applications when the optional-integration handling described below is present.
 
-There is no root-level `package.json` and no Dockerfile or Docker Compose configuration in this repository. Install and run each application from its own directory.
+There is no root-level `package.json` or Dockerfile. A Docker Compose configuration is included for local MongoDB; start it with `docker compose up -d mongo` if you use Docker. Otherwise, use a local MongoDB instance or MongoDB Atlas.
 
 ### 1. Install dependencies
 
@@ -48,71 +48,21 @@ Each application has its own `package.json` and `package-lock.json`. Keep the lo
 
 ### 2. Configure environment variables
 
-Create a separate `.env` file in each application directory. Do not commit populated `.env` files or put backend secrets in either frontend application.
-
-#### `backend/.env`
-
-```env
-PORT=4000
-TRUST_PROXY_HOPS=0
-
-# MongoDB connection string
-MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@YOUR_CLUSTER.mongodb.net/?retryWrites=true&w=majority
-
-# JWT signing secret
-JWT_SECRET=replace_with_a_long_random_secret
-
-# Admin login credentials
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=replace_with_a_strong_local_password
-
-# Cloudinary — optional; required for image uploads
-CLOUDINARY_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_SECRET_KEY=
-
-# Razorpay — optional; required for online payments
-RAZORPAY_KEY_ID=
-RAZORPAY_KEY_SECRET=
-CURRENCY=INR
-```
-
-For a local MongoDB instance instead of Atlas, use:
-
-```env
-MONGODB_URI=mongodb://127.0.0.1:27017
-```
-
-The backend selects the `prescripto` database through Mongoose's `dbName` option. Keep the Atlas connection string intact; do not append `/prescripto` after its query parameters.
-
-For MongoDB Atlas, make sure the database user has the required permissions and your current IP address is allowed under Atlas Network Access. URL-encode special characters in the database password when placing it in the connection string.
-
-Generate a random JWT secret, for example:
+Copy each application's example file to `.env` in that same directory:
 
 ```bash
-openssl rand -base64 32
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+cp admin/.env.example admin/.env
 ```
 
-`TRUST_PROXY_HOPS` defaults to `0` when omitted. Keep it at `0` for direct local access. Set it in a deployment only when the actual trusted proxy topology is known and the proxy sanitizes forwarded headers correctly; do not enable proxy trust by guessing.
+In `backend/.env`, replace `JWT_SECRET` with a unique random value (for example, generate one with `openssl rand -base64 32`) and set a strong `ADMIN_PASSWORD`. The default MongoDB URI is for a local MongoDB instance; for Atlas, set `MONGODB_URI` to your cluster connection string. The backend selects the `prescripto` database through Mongoose's `dbName` option. URL-encode special characters in an Atlas database password.
 
-#### `frontend/.env`
+The backend example lists all server-side settings used by the API, including allowed browser origins, session-cookie options, and optional Cloudinary and Razorpay credentials. Cloudinary values can remain blank to disable image uploads; Razorpay credentials can remain blank to disable online payments. Configure all three Cloudinary values together when enabling uploads.
 
-```env
-VITE_BACKEND_URL=http://localhost:4000
+The frontend example's `VITE_RAZORPAY_KEY_ID` is the public Checkout Key ID and is only needed for online payments. `VITE_` variables are included in browser-side code: never put `JWT_SECRET`, `CLOUDINARY_SECRET_KEY`, `RAZORPAY_KEY_SECRET`, or other private credentials in either frontend `.env` file. In production, set each app's backend URL and the backend's allowed origins to the deployed HTTPS URLs. Cross-site deployments need `COOKIE_SAME_SITE=none` and secure cookies; production automatically enables the Secure cookie flag.
 
-# Razorpay Checkout public Key ID — required only for online payments
-VITE_RAZORPAY_KEY_ID=
-```
-
-#### `admin/.env`
-
-```env
-VITE_BACKEND_URL=http://localhost:4000
-```
-
-Vite variables prefixed with `VITE_` are exposed to browser-side code. Only put values intended to be public there. In particular, never put `JWT_SECRET`, `CLOUDINARY_SECRET_KEY` or `RAZORPAY_KEY_SECRET` in a frontend or admin `.env` file.
-
-Restart the relevant development server after changing its `.env` file.
+Do not commit populated `.env` files. Restart the relevant development server after changing its `.env` file.
 
 ### 3. Start the applications
 
@@ -155,7 +105,7 @@ The admin and doctor interfaces are part of the same `admin/` React application.
 
 ### 5. Verify the backend
 
-Check the API health route:
+Check the API's basic root response. This is not a liveness or readiness probe:
 
 ```bash
 curl http://localhost:4000/
@@ -191,6 +141,29 @@ Cloudinary is used for image uploads. When all three Cloudinary variables are em
 
 Razorpay is used for online appointment payments. Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `backend/.env`, and the matching public `VITE_RAZORPAY_KEY_ID` in `frontend/.env`. Use credentials from the same Razorpay test-mode account during local development. Without backend payment credentials, payment endpoints should return a clear service-unavailable response instead of preventing the backend from starting.
 
+## Deploying the backend on Render
+
+The included `render.yaml` defines the backend service with `backend/` as its
+root directory. When creating the Blueprint, provide the prompted values for
+`MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `FRONTEND_URL`,
+and `ADMIN_URL`. Use an externally hosted MongoDB connection string; this
+Blueprint does not provision a database. Generate a unique secret for
+`JWT_SECRET`, and set the two URL values to the exact deployed HTTPS origins of
+the patient and admin/doctor portals.
+
+Deploy the patient and admin/doctor portals separately. Set each portal's
+`VITE_BACKEND_URL` to the deployed backend URL. Cloudinary and Razorpay
+credentials remain optional unless those features are enabled.
+
+The Blueprint currently selects Render's Free plan. Render Free services can
+spin down when idle and are not intended for production; select an appropriate
+paid plan before a public launch. The Blueprint does not declare
+`COOKIE_SAME_SITE`: for separately hosted sites, set it manually to `none` in
+the Render environment and use HTTPS (production sets the Secure cookie
+attribute). For same-site custom domains, verify the cookie policy in a browser.
+Cloudinary and Razorpay variables are also not declared by the Blueprint; add
+them in the Render dashboard only when enabling those integrations.
+
 ## Useful commands
 
 Run each command from its application directory.
@@ -199,6 +172,10 @@ Run each command from its application directory.
 |---|---|---|
 | Backend | `npm run server` | Start the API server |
 | Backend | `npm start` | Start the API server |
+| Backend | `npm test` | Run all backend unit and integration tests |
+| Backend | `npm run test:unit` | Run backend unit tests |
+| Backend | `npm run test:integration` | Run backend integration tests |
+| Backend | `npm run test:watch` | Run backend tests in watch mode |
 | Frontend | `npm run dev` | Start the patient portal development server |
 | Frontend | `npm run build` | Build the patient portal |
 | Frontend | `npm run lint` | Run ESLint |
@@ -220,3 +197,4 @@ Run each command from its application directory.
 - Commit each application's `package-lock.json`; use `npm ci` to install the locked dependencies.
 - The backend, patient portal and admin/doctor portal are separate applications in one repository. Run and test each application affected by a change.
 - Before submitting a contribution, review the Git diff, run relevant build and lint commands, and document the tests performed.
+- See [testing-strategy.md](./testing-strategy.md) for current test coverage and planned frontend/E2E testing. See [FUTURE_WORK.md](./FUTURE_WORK.md) for known release blockers and follow-up work.

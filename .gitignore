@@ -10,6 +10,12 @@ F:\PGM\Projects\Prescripto\backend\.env
 frontend/.env  
 admin/.env
 
+
+# macOS system files
+.DS_Store
+**/.DS_Store
+
+
 # =======================
 # USER UPLOADED CONTENT
 # =======================

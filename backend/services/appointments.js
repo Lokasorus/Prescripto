@@ -49,3 +49,14 @@ export async function cancelActiveAppointment(appointmentId, owner) {
     // A repeated cancellation leaves the original booking cancelled even if its slot is rebooked.
     return Boolean(await appointmentModel.exists({ ...selector, cancelled: true }))
 }
+
+export async function findOwnedAppointment(appointmentId, owner) {
+    return appointmentModel.findOne({ _id: appointmentId, ...owner })
+}
+
+export async function markAppointmentPaidForOwner(appointmentId, userId) {
+    return appointmentModel.findOneAndUpdate(
+        { _id: appointmentId, userId, cancelled: false },
+        { $set: { payment: true } }
+    )
+}

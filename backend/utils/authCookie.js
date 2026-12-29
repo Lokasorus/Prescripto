@@ -22,6 +22,12 @@ const authCookieNames = {
     doctor: 'doctor_session'
 }
 
+const authRoles = {
+    user: 'user',
+    admin: 'admin',
+    doctor: 'doctor'
+}
+
 const setAuthCookie = (res, role, token) => {
     res.cookie(authCookieNames[role], token, cookieOptions)
 }
@@ -30,4 +36,4 @@ const clearAuthCookie = (res, role) => {
     res.clearCookie(authCookieNames[role], cookieOptions)
 }
 
-export { authCookieNames, setAuthCookie, clearAuthCookie }
+export { authCookieNames, authRoles, setAuthCookie, clearAuthCookie }
