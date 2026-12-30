@@ -154,8 +154,8 @@ const DoctorContextProvider = (props) => {
             }
         }
 
-        window.addEventListener('admin-session-expired', handleSessionExpired)
-        return () => window.removeEventListener('admin-session-expired', handleSessionExpired)
+        window.addEventListener('doctor-session-expired', handleSessionExpired)
+        return () => window.removeEventListener('doctor-session-expired', handleSessionExpired)
     }, [dToken])
 
     return (
