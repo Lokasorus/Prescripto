@@ -23,7 +23,11 @@ axios.interceptors.response.use(
     }
 
     if (error.response?.status === 401) {
-      window.dispatchEvent(new Event('admin-session-expired'))
+      const path = (error.config?.url || '').split('?')[0]
+      const match = path.match(/\/api\/(admin|doctor)\/([^/]+)\/?$/)
+      if (match && match[2] !== 'session' && match[2] !== 'login') {
+        window.dispatchEvent(new Event(`${match[1]}-session-expired`))
+      }
     }
     return Promise.reject(error)
   }
@@ -40,5 +44,4 @@ createRoot(document.getElementById('root')).render(
   </AdminContextProvider>
    
  </BrowserRouter>
-
 )
